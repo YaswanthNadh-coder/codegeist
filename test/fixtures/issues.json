@@ -1,0 +1,224 @@
+{
+  "decisions": [
+    {
+      "id": "dec-postgres",
+      "seq": 1,
+      "title": "Use Postgres, not DynamoDB, for ledger storage",
+      "summary": "We decided to use Postgres instead of DynamoDB for the payments ledger because we require ACID transactions.",
+      "rationale": "Multi-row ledger invariants need strong serializable transactions.",
+      "status": "accepted",
+      "decidedAt": "2026-11-15T10:00:00.000Z",
+      "decidedBy": ["acc-1"],
+      "source": { "type": "jira-comment", "issueKey": "PAY-12", "commentId": "1001", "url": "https://example.atlassian.net/browse/PAY-12" },
+      "scope": { "projectKey": "PAY", "components": ["ledger", "database"], "labels": ["architecture"], "keywords": ["postgres", "dynamodb", "ledger", "acid"] },
+      "relatedIssueKeys": ["PAY-12"],
+      "confidence": 0.92,
+      "detection": "heuristic",
+      "tokens": ["postgres", "dynamodb", "ledger", "acid", "transactions", "payments", "storage", "database"],
+      "graph": { "ingested": true, "lastSeq": 1 },
+      "createdAt": "2026-11-15T10:00:00.000Z",
+      "updatedAt": "2026-11-15T10:00:00.000Z"
+    },
+    {
+      "id": "dec-sso",
+      "seq": 2,
+      "title": "Use Auth0 OIDC SSO instead of custom JWT auth",
+      "summary": "Decision: Go with Auth0 OIDC SSO instead of building custom JWT authentication.",
+      "rationale": "Avoids key rotation burden and speeds up SOC2.",
+      "status": "accepted",
+      "decidedAt": "2026-11-20T12:00:00.000Z",
+      "decidedBy": ["acc-2"],
+      "source": { "type": "confluence-page", "pageId": "4455", "spaceKey": "PAY", "url": "https://example.atlassian.net/wiki/spaces/PAY/pages/4455" },
+      "scope": { "projectKey": "PAY", "components": ["auth"], "labels": ["security"], "keywords": ["auth0", "oidc", "sso", "jwt", "authentication"] },
+      "relatedIssueKeys": ["PAY-20"],
+      "confidence": 0.9,
+      "detection": "heuristic",
+      "tokens": ["auth0", "oidc", "sso", "jwt", "custom", "authentication", "security"],
+      "graph": { "ingested": true, "lastSeq": 2 },
+      "createdAt": "2026-11-20T12:00:00.000Z",
+      "updatedAt": "2026-11-20T12:00:00.000Z"
+    },
+    {
+      "id": "dec-ulid",
+      "seq": 3,
+      "title": "Use ULIDs instead of auto-increment integers for order IDs",
+      "summary": "Outcome: Use ULIDs instead of auto-increment integers for public order IDs.",
+      "rationale": "Prevents order volume enumeration.",
+      "status": "accepted",
+      "decidedAt": "2026-11-22T09:00:00.000Z",
+      "decidedBy": ["acc-1"],
+      "source": { "type": "jira-comment", "issueKey": "PAY-25", "commentId": "1002", "url": "https://example.atlassian.net/browse/PAY-25" },
+      "scope": { "projectKey": "PAY", "components": ["orders"], "labels": ["api"], "keywords": ["ulids", "integers", "order", "ids"] },
+      "relatedIssueKeys": ["PAY-25"],
+      "confidence": 0.85,
+      "detection": "heuristic",
+      "tokens": ["ulids", "auto-increment", "integers", "order", "public", "ids", "enumeration"],
+      "graph": { "ingested": true, "lastSeq": 3 },
+      "createdAt": "2026-11-22T09:00:00.000Z",
+      "updatedAt": "2026-11-22T09:00:00.000Z"
+    },
+    {
+      "id": "dec-superseded",
+      "seq": 4,
+      "title": "Use REST v1 XML for partner payouts",
+      "summary": "Initial v1 XML endpoint decision (later superseded).",
+      "rationale": "Legacy partner requirement.",
+      "status": "superseded",
+      "supersededBy": "dec-json-v2",
+      "decidedAt": "2026-09-01T09:00:00.000Z",
+      "decidedBy": ["acc-1"],
+      "source": { "type": "jira-comment", "issueKey": "PAY-2", "commentId": "900", "url": "https://example.atlassian.net/browse/PAY-2" },
+      "scope": { "projectKey": "PAY", "components": ["payouts"], "labels": [], "keywords": ["xml", "payouts"] },
+      "relatedIssueKeys": ["PAY-2"],
+      "confidence": 0.8,
+      "detection": "manual",
+      "tokens": ["rest", "xml", "partner", "payouts"],
+      "graph": { "ingested": false },
+      "createdAt": "2026-09-01T09:00:00.000Z",
+      "updatedAt": "2026-10-01T09:00:00.000Z"
+    },
+    {
+      "id": "dec-other-project",
+      "seq": 5,
+      "title": "Use DynamoDB for mobile analytics events",
+      "summary": "Mobile analytics team stores clickstream events in DynamoDB.",
+      "rationale": "High write throughput.",
+      "status": "accepted",
+      "decidedAt": "2026-11-10T09:00:00.000Z",
+      "decidedBy": ["acc-3"],
+      "source": { "type": "jira-comment", "issueKey": "MOB-9", "commentId": "501", "url": "https://example.atlassian.net/browse/MOB-9" },
+      "scope": { "projectKey": "MOB", "components": ["analytics"], "labels": [], "keywords": ["dynamodb", "mobile", "clickstream"] },
+      "relatedIssueKeys": ["MOB-9"],
+      "confidence": 0.88,
+      "detection": "heuristic",
+      "tokens": ["dynamodb", "mobile", "analytics", "clickstream", "events"],
+      "graph": { "ingested": true, "lastSeq": 5 },
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "updatedAt": "2026-11-10T09:00:00.000Z"
+    }
+  ],
+  "cases": [
+    {
+      "id": "conflict-1-reintroduce-dynamodb",
+      "issue": {
+        "key": "PAY-41",
+        "projectKey": "PAY",
+        "summary": "Create DynamoDB table for ledger transaction items",
+        "description": "Switch ledger storage to DynamoDB for single-digit ms writes.",
+        "components": ["ledger"],
+        "labels": ["database"]
+      },
+      "expectConflictWith": "dec-postgres"
+    },
+    {
+      "id": "conflict-2-migrate-away-postgres",
+      "issue": {
+        "key": "PAY-42",
+        "projectKey": "PAY",
+        "summary": "Migrate away from Postgres for payments ledger",
+        "description": "Replace Postgres with a NoSQL store to scale writes.",
+        "components": ["database"],
+        "labels": []
+      },
+      "expectConflictWith": "dec-postgres"
+    },
+    {
+      "id": "conflict-3-custom-jwt",
+      "issue": {
+        "key": "PAY-43",
+        "projectKey": "PAY",
+        "summary": "Implement custom JWT authentication service",
+        "description": "Build custom JWT signing and refresh endpoints instead of Auth0 OIDC.",
+        "components": ["auth"],
+        "labels": ["security"]
+      },
+      "expectConflictWith": "dec-sso"
+    },
+    {
+      "id": "conflict-4-remove-ulid",
+      "issue": {
+        "key": "PAY-44",
+        "projectKey": "PAY",
+        "summary": "Revert order IDs back to sequential integers",
+        "description": "Switch to auto-increment integers instead of ULIDs for public order IDs.",
+        "components": ["orders"],
+        "labels": ["api"]
+      },
+      "expectConflictWith": "dec-ulid"
+    },
+    {
+      "id": "conflict-5-drop-auth0",
+      "issue": {
+        "key": "PAY-45",
+        "projectKey": "PAY",
+        "summary": "Drop Auth0 SSO and move off OIDC provider",
+        "description": "Deprecate Auth0 login flow for B2B tenants.",
+        "components": ["auth"],
+        "labels": []
+      },
+      "expectConflictWith": "dec-sso"
+    },
+    {
+      "id": "conflict-6-linked-other-project",
+      "issue": {
+        "key": "PAY-46",
+        "projectKey": "PAY",
+        "summary": "Remove DynamoDB from mobile analytics pipeline",
+        "description": "Migrate away from DynamoDB clickstream store.",
+        "components": ["analytics"],
+        "labels": [],
+        "linkedIssueKeys": ["MOB-9"]
+      },
+      "expectConflictWith": "dec-other-project"
+    },
+    {
+      "id": "no-conflict-1-unrelated",
+      "issue": {
+        "key": "PAY-47",
+        "projectKey": "PAY",
+        "summary": "Update invoice PDF header logo and footer spacing",
+        "description": "Adjust brand padding on downloadable PDF receipts.",
+        "components": ["billing-ui"],
+        "labels": ["design"]
+      },
+      "expectConflictWith": null
+    },
+    {
+      "id": "no-conflict-2-same-component-different-topic",
+      "issue": {
+        "key": "PAY-48",
+        "projectKey": "PAY",
+        "summary": "Add dark mode contrast check on invoice button",
+        "description": "Accessibility tweak for ARIA label on receipt download.",
+        "components": ["ledger"],
+        "labels": ["a11y"]
+      },
+      "expectConflictWith": null
+    },
+    {
+      "id": "no-conflict-3-superseded-ignored",
+      "issue": {
+        "key": "PAY-49",
+        "projectKey": "PAY",
+        "summary": "Remove legacy XML partner payouts endpoint",
+        "description": "Replace XML payouts with JSON.",
+        "components": ["payouts"],
+        "labels": []
+      },
+      "expectConflictWith": null
+    },
+    {
+      "id": "no-conflict-4-dismissed",
+      "issue": {
+        "key": "PAY-50",
+        "projectKey": "PAY",
+        "summary": "Create DynamoDB table for ledger transaction items",
+        "description": "Switch ledger storage to DynamoDB.",
+        "components": ["ledger"],
+        "labels": []
+      },
+      "dismissals": [{ "issueKey": "PAY-50", "decisionId": "dec-postgres" }],
+      "expectConflictWith": null
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+# Verified APIs & Manifest Findings
+
+Every entry below was verified directly against Atlassian developer documentation and the installed Forge SDK/manifest packages (`@forge/manifest@13.10.0`, `@forge/kvs@2.1.4`, `@forge/teamwork-graph@5.4.2`, `@forge/events@3.0.12`, `@forge/api@8.6.0`, `@forge/react@12.6.1`, `@forge/resolver@2.0.2`, `@forge/cli@16.1.0`) on **13 Dec 2026**.
+
+## 1. Forge Runtime & CLI Version
+- **Supported runtimes in `@forge/manifest@13.10.0` (`manifest-schema.json`)**: `nodejs20.x`, `nodejs22.x`, `nodejs24.x`, `nodejs26.x`. Using `nodejs22.x`.
+- **`@forge/cli@16.1.0` Node engine requirement**: `^22.23.4 || ^24.22.1 || >=26.12.1`. (Local workstation currently runs `v24.13.0`, so `@forge/manifest.validate()` runs directly in Node tests while `forge` CLI commands require upgrading Node to `>=24.22.1` or `22.23.4+`.)
+
+## 2. Product Event Triggers
+- **Jira events**: `avi:jira:commented:issue`, `avi:jira:created:issue`, `avi:jira:updated:issue`. Supports `filter.ignoreSelf: true` and `filter.expression`.
+- **Confluence events**: `avi:confluence:created:page`, `avi:confluence:updated:page`, `avi:confluence:created:comment`.
+- **Gotcha verified by `@forge/manifest.validate()`**: `filter.ignoreSelf` works **only** with Jira triggers; declaring it on Confluence triggers fails manifest validation. Confluence handlers check `event?.selfGenerated` in JS instead.
+- **Bitbucket events**: `avi:bitbucket:push:repository`, `avi:bitbucket:created:commit-comment` exist, deferred to P2 per scope priority.
+
+## 3. Storage (`@forge/kvs@2.1.4`)
+- Verified methods in `@forge/kvs/out/kvs.d.ts` and `interfaces/kvs.d.ts`:
+  - `kvs.get(key)`, `kvs.set(key, value)`, `kvs.delete(key)`, `kvs.batchGet(items)`, `kvs.batchSet(items)`, `kvs.batchDelete(items)`
+  - `kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(n).cursor(c).getMany()`
+  - `kvs.entity(entityName)` for custom entities declared under `app.storage.entities`.
+- Limits verified: key max 500 chars, value max 240 KiB, max 100 query conditions, max 20 entities / 7 indexes per entity.
+
+## 4. `rovo:agent`, `rovo:skill`, & `action`
+- `action` required properties (`manifest-schema.json`): `key`, `function`, `description` (1–255 chars), `actionVerb` (`GET` | `CREATE` | `UPDATE` | `DELETE` | `TRIGGER`).
+- `ActionInput` scalar `type` enum (`CoreActionIOType`): `'boolean' | 'integer' | 'number' | 'string'` (no array type; `decidedByAccountIds` is modeled as comma-separated `string`).
+- `rovo:agent`: required `key`, `name` (<=30 chars), `prompt` (supports `resource:<resource-key>;<relative-path>`), optional `description` (<=255), `conversationStarters` (items <=85), `actions[]`, `skills[]`.
+- `rovo:skill` (`manifest-schema.json`): required `key`, `source: { dir }`, optional `dependencies: { tools: [] }`.
+  - **Gotcha verified by `@forge/manifest.validate()`**: `allowed-tools` in `SKILL.md` frontmatter **must be a space-delimited string**, not a YAML array, and `SKILL.md` should document every tool listed in `dependencies.tools`.
+- **Function key length constraint**: `@forge/manifest` enforces **<= 23 characters** on function module keys (`confCommentCreated` instead of `confluenceCommentCreated`).
+
+## 5. `rovo:mcp` & `app.rovo`
+- `rovo:mcp` (`manifest-schema.json`): required `key`, `name` (<=30 chars), `tools` (1..50 action keys, each <64 chars).
+- Endpoint format: `https://mcp.atlassian.com/forge/<appId>` (OAuth 2.1 consent, off by default until admin enables under Connected apps).
+- **`app.rovo` finding**: `@forge/manifest@13.10.0` `AppSchema` has `additionalProperties: false` and does not yet include `rovo` in `AppSchema.properties`. Documented in `docs/KNOWN_LIMITS.md` so `app.rovo` (`tag` <=8 chars, `description` <=100 chars, `keywords` combined <=50 chars) can be added when Atlassian ships the schema update ahead of 5 Jan 2027 enforcement.
+
+## 6. `graph:connector` & `@forge/teamwork-graph@5.4.2`
+- `graph:connector` (`manifest-schema.json`): required `key`, `name`, `icons: { light, dark }` (accepts `resource:<key>;<file>` or HTTPS URL), `objectTypes` (includes `atlassian:document`), `datasource: { onConnectionChange: { function } }`, optional `capabilities: { replicatesPermissions, syncFidelity, supportsIncrementalSync }`.
+- SDK (`@forge/teamwork-graph/out/types/objects/document.d.ts` & `common.d.ts`):
+  - `graph.setObjects({ connectionId, objects, operationType })` returns `{ success, results: { accepted, rejected, validObjects } }`.
+  - `atlassian:document` (`DocumentObject`): requires `schemaVersion`, `id`, `updateSequenceNumber`, `displayName`, `url`, `createdAt`, `lastUpdatedAt`, `permissions`, and `'atlassian:document': { type: { category: 'DOCUMENT', mimeType }, content: { mimeType, text }, labels }`.
+  - `associations`: `{ updateSequenceNumber, lastUpdatedAt, set: [{ associationType: 'issueIdOrKeys', values: [...] }] }` (up to 500 associations).
+  - `permissions` principal types: `'USER' | 'GROUP' | 'EVERYONE' | 'ATLASSIAN_WORKSPACE' | 'CONTAINER'`.
+- `onConnectionChange` receives `CREATED`, `UPDATED`, `DELETED` actions. On `DELETED`, Atlassian deletes ingested graph data automatically.
+
+## 7. Querying Teamwork Graph from Forge
+- `@forge/api@8.6.0` exposes `api.asUser().requestTeamworkGraph(query, variables)` (and `@forge/bridge` exposes `requestTeamworkGraph` on frontend).
+- Dynamic raw `cypherQuery` is deprecated; apps use curated GraphQL queries or pre-registered persisted queries (`customQuery(queryKey, queryParams)`), requiring `read:graph:jira` / `read:graph:confluence` scopes. Implemented optional `probeTeamworkGraph()` that degrades gracefully.
+
+## 8. Granular & Classic OAuth Scopes + Jira/Confluence REST
+- Jira REST v3 enhanced search: `POST /rest/api/3/search/jql` with JSON body `{ jql, maxResults, fields }` (returns only IDs unless `fields` is explicitly passed).
+- Scopes used: `storage:app`, `read:jira-work`, `write:jira-work` (for optional `autoCommentOnConflict`), `read:jira-user`, `read:page:confluence`, `read:comment:confluence`, `read:space:confluence`, `write:object:jira`, `read:object:jira`, `delete:object:jira`.
+
+## 9. Async Events (`@forge/events@3.0.12`)
+- `consumer` module: `{ key, queue, function }`, paired with `function` `timeoutSeconds` (1–900s).
+- `Queue.push({ body })` / `Queue.push([...])`.
+- Triggers return `new InvocationError({ retryAfter, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST })` on transient 429/5xx errors.
+
+## 10. Forge LLM Usage
+- Default: **none**. All background detection uses deterministic heuristics (`src/core/detect.js`) and Rovo Agent / external MCP clients perform LLM reasoning using our structured actions.

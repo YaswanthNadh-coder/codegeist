@@ -1,0 +1,34 @@
+{
+  "name": "precedent",
+  "version": "0.1.0",
+  "description": "Decision memory for humans and AI agents. Atlassian Codegeist 2026 submission.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint --ext .js,.jsx,.mjs src test scripts",
+    "lint:forge": "forge lint",
+    "format": "prettier --write \"src/**/*.{js,jsx}\" \"test/**/*.js\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{js,jsx}\" \"test/**/*.js\" \"scripts/**/*.mjs\"",
+    "check": "npm run lint && npm test"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/events": "^3.0.12",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "@forge/teamwork-graph": "^5.4.2",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.1.0",
+    "eslint": "^8.57.0",
+    "eslint-plugin-react": "^7.37.2",
+    "js-yaml": "^4.1.0",
+    "prettier": "^3.4.2",
+    "vitest": "^3.0.0"
+  }
+}

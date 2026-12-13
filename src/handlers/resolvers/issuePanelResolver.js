@@ -1,0 +1,212 @@
+/**
+ * @fileoverview Forge Resolver for the Jira Issue Panel (`precedent-issue-panel`).
+ */
+
+import Resolver from '@forge/resolver';
+import { buildWorkBriefing } from '../../core/briefing.js';
+import { loadConfig } from '../../core/config.js';
+import { findConflicts } from '../../core/conflicts.js';
+import { filterViewableDecisions, isProjectAllowed } from '../../core/permissions.js';
+import { buildTokens, similarity } from '../../core/similarity.js';
+import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
+import {
+  createOrMergeDecision,
+  getDecision,
+  listDecisionsByIssue,
+  listDecisionsByProject,
+  updateDecision,
+} from '../../store/decisions.js';
+import { dismissConflict, listDismissalsForIssue } from '../../store/dismissals.js';
+import { createTimer } from '../../utils/logger.js';
+import { enqueueGraphIngest } from '../async/enqueueIngest.js';
+
+const resolver = new Resolver();
+
+/**
+ * Resolves `issueKey` from payload or Forge UI extension context.
+ *
+ * @param {any} payload
+ * @param {any} context
+ * @returns {string}
+ */
+function resolveIssueKey(payload, context) {
+  const key = payload?.issueKey || context?.extension?.issue?.key || '';
+  return String(key).trim().toUpperCase();
+}
+
+resolver.define('getPanelData', async ({ payload, context }) => {
+  const issueKey = resolveIssueKey(payload, context);
+  const timer = createTimer('resolver.issue_panel.get', {
+    projectKey: issueKey.split('-')[0] || '',
+  });
+
+  if (!issueKey) {
+    return { error: 'Missing issueKey in context.' };
+  }
+
+  const [siteUrl, rawIssue, config, dismissals] = await Promise.all([
+    getSiteBaseUrl().catch(() => ''),
+    getIssue(issueKey, { asUser: true }),
+    loadConfig(),
+    listDismissalsForIssue(issueKey),
+  ]);
+
+  if (!rawIssue) {
+    timer.done({ outcome: 'forbidden_or_missing' });
+    return { error: `Unable to load ${issueKey} with your permissions.` };
+  }
+
+  const issue = normalizeJiraIssue(rawIssue, siteUrl);
+  const projectAllowed = isProjectAllowed(issue.projectKey, config);
+
+  const [projectDecisions, directDecisions] = await Promise.all([
+    listDecisionsByProject(issue.projectKey),
+    listDecisionsByIssue(issue.key),
+  ]);
+
+  const mergedMap = new Map();
+  for (const d of [...directDecisions, ...projectDecisions]) {
+    mergedMap.set(d.id, d);
+  }
+  const viewable = await filterViewableDecisions([...mergedMap.values()]);
+
+  const conflicts = findConflicts({ issue, decisions: viewable, dismissals, limit: 3 });
+
+  const issueTokens = buildTokens(
+    `${issue.summary} ${issue.description}`,
+    [...issue.components, ...issue.labels],
+    50
+  );
+
+  const decisions = viewable
+    .map((d) => {
+      const direct = d.relatedIssueKeys.includes(issue.key) || d.source?.issueKey === issue.key;
+      const { score } = similarity(issueTokens, d.tokens || []);
+      return { d, relevance: direct ? 1 : score };
+    })
+    .filter((x) => x.relevance >= 0.08 || viewable.length <= 6)
+    .sort((a, b) => b.relevance - a.relevance)
+    .slice(0, 8)
+    .map(({ d }) => d);
+
+  timer.done({
+    conflicts: conflicts.length,
+    decisions: decisions.length,
+    outcome: 'ok',
+  });
+
+  return {
+    issueKey: issue.key,
+    projectKey: issue.projectKey,
+    projectAllowed,
+    conflicts,
+    decisions,
+  };
+});
+
+resolver.define('recordDecision', async ({ payload, context }) => {
+  const issueKey = resolveIssueKey(payload, context);
+  const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
+  const summary = typeof payload?.summary === 'string' ? payload.summary.trim() : '';
+  const rationale = typeof payload?.rationale === 'string' ? payload.rationale.trim() : '';
+  const status = payload?.status === 'proposed' ? 'proposed' : 'accepted';
+
+  if (!issueKey || !title || !summary) {
+    return { error: 'Title and summary are required.' };
+  }
+
+  const [siteUrl, rawIssue, config] = await Promise.all([
+    getSiteBaseUrl().catch(() => ''),
+    getIssue(issueKey, { asUser: true }),
+    loadConfig(),
+  ]);
+
+  if (!rawIssue) {
+    return { error: `You do not have access to ${issueKey}.` };
+  }
+
+  const issue = normalizeJiraIssue(rawIssue, siteUrl);
+  const { decision, created } = await createOrMergeDecision({
+    title,
+    summary,
+    rationale,
+    status,
+    decidedBy: context?.accountId ? [context.accountId] : [],
+    source: {
+      type: 'manual',
+      issueKey: issue.key,
+      url: issue.url,
+    },
+    scope: {
+      projectKey: issue.projectKey,
+      components: issue.components,
+      labels: issue.labels,
+      keywords: [],
+    },
+    relatedIssueKeys: [issue.key],
+    confidence: 1,
+    detection: 'manual',
+  });
+
+  if (created && config.graphIngestion && isProjectAllowed(issue.projectKey, config)) {
+    await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
+  }
+
+  return { decision, created };
+});
+
+resolver.define('confirmConflict', async ({ payload, context }) => {
+  const issueKey = resolveIssueKey(payload, context);
+  const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+  if (!issueKey || !decisionId) {
+    return { error: 'issueKey and decisionId are required.' };
+  }
+
+  const decision = await getDecision(decisionId);
+  if (!decision) {
+    return { error: 'Decision not found.' };
+  }
+
+  const related = [...new Set([...(decision.relatedIssueKeys || []), issueKey])];
+  const updated = await updateDecision(decisionId, {
+    status: 'reversed',
+    relatedIssueKeys: related,
+  });
+
+  const config = await loadConfig();
+  if (updated && config.graphIngestion && isProjectAllowed(updated.scope?.projectKey, config)) {
+    await enqueueGraphIngest([updated.id], { operationType: 'NORMAL' });
+  }
+
+  return { updated };
+});
+
+resolver.define('dismissConflict', async ({ payload, context }) => {
+  const issueKey = resolveIssueKey(payload, context);
+  const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+  if (!issueKey || !decisionId) {
+    return { error: 'issueKey and decisionId are required.' };
+  }
+
+  await dismissConflict({
+    issueKey,
+    decisionId,
+    dismissedBy: context?.accountId || '',
+    reason: typeof payload?.reason === 'string' ? payload.reason : 'Dismissed in issue panel',
+  });
+  return { dismissed: true, issueKey, decisionId };
+});
+
+resolver.define('getBriefing', async ({ payload, context }) => {
+  const issueKey = resolveIssueKey(payload, context);
+  if (!issueKey) {
+    return { error: 'issueKey is required.' };
+  }
+  const briefing = await buildWorkBriefing(issueKey, { limit: 5 });
+  if (!briefing) {
+    return { error: `Unable to load briefing for ${issueKey}.` };
+  }
+  return { briefing };
+});
+
+export const issuePanelResolver = resolver.getDefinitions();

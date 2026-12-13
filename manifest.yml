@@ -1,0 +1,363 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - read:comment:confluence
+    - read:space:confluence
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+
+modules:
+  trigger:
+    - key: t-jira-comment
+      function: jiraCommentCreated
+      events:
+        - avi:jira:commented:issue
+      filter:
+        ignoreSelf: true
+    - key: t-jira-issue
+      function: jiraIssueChanged
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+    - key: t-conf-page
+      function: confluencePageChanged
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+    - key: t-conf-comment
+      function: confCommentCreated
+      events:
+        - avi:confluence:created:comment
+
+  scheduledTrigger:
+    - key: reconcile-hourly
+      function: reconcileScheduled
+      interval: hour
+
+  consumer:
+    - key: graph-ingest-consumer
+      queue: graph-ingest-queue
+      function: graphIngestConsumer
+
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      title: Precedent
+      icon: resource:app-icons;icon-light.svg
+      resource: issue-panel-ui
+      render: native
+      resolver:
+        function: issuePanelResolver
+
+  jira:globalPage:
+    - key: precedent-ledger
+      title: Decision Ledger
+      resource: global-page-ui
+      render: native
+      resolver:
+        function: globalPageResolver
+
+  jira:adminPage:
+    - key: precedent-admin
+      title: Precedent settings
+      resource: admin-page-ui
+      render: native
+      resolver:
+        function: adminResolver
+
+  rovo:agent:
+    - key: decision-historian
+      name: Decision Historian
+      description: Finds, explains, and records the decisions behind your work.
+      prompt: resource:agent-resource;prompts/decision-historian.txt
+      conversationStarters:
+        - Why did we choose this approach?
+        - Has this already been decided?
+        - Record this thread as a decision
+        - What decisions affect this issue?
+      actions:
+        - search-decisions
+        - get-work-briefing
+        - check-decision-conflicts
+        - record-decision
+        - supersede-decision
+        - list-recent-decisions
+        - who-to-ask
+
+  rovo:skill:
+    - key: precedent-briefing
+      source:
+        dir: skills/precedent-briefing
+      dependencies:
+        tools:
+          - get-work-briefing
+          - check-decision-conflicts
+          - search-decisions
+          - record-decision
+
+  action:
+    - key: get-work-briefing
+      name: Get work briefing
+      function: getWorkBriefing
+      actionVerb: GET
+      description: Returns a briefing for a Jira issue including relevant decisions, possible conflicts, prior attempts, incidents, and who to ask. Call before starting or reviewing work.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          description: Jira issue key such as PAY-123
+
+    - key: search-decisions
+      name: Search decisions
+      function: searchDecisions
+      actionVerb: GET
+      description: Searches recorded decisions by keyword query with optional projectKey and status filters.
+      inputs:
+        query:
+          title: Search query
+          type: string
+          description: Keywords or topic to search for (e.g. postgres, auth0, caching)
+        projectKey:
+          title: Project key
+          type: string
+          description: Optional Jira project key filter (e.g. PAY)
+        status:
+          title: Status
+          type: string
+          description: Optional status filter (accepted, proposed, superseded, reversed, dismissed)
+        limit:
+          title: Limit
+          type: integer
+          description: Maximum number of results to return (default 8)
+
+    - key: check-decision-conflicts
+      name: Check decision conflicts
+      function: checkDecisionConflicts
+      actionVerb: GET
+      description: Checks whether a Jira issue or proposed text may conflict with active recorded decisions.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          description: Existing Jira issue key to check (e.g. PAY-41)
+        text:
+          title: Proposed text
+          type: string
+          description: Alternative or additional text describing proposed work
+        projectKey:
+          title: Project key
+          type: string
+          description: Optional Jira project key when checking free-form text
+
+    - key: find-prior-attempts
+      name: Find prior attempts
+      function: findPriorAttempts
+      actionVerb: GET
+      description: Finds prior Won't Do, Duplicate, Rejected, or reverted issues and high-severity incidents in the same area.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          description: Target Jira issue key to infer project and component
+        component:
+          title: Component
+          type: string
+          description: Optional Jira component name
+        query:
+          title: Query
+          type: string
+          description: Optional keyword filter
+        projectKey:
+          title: Project key
+          type: string
+          description: Optional Jira project key
+
+    - key: who-to-ask
+      name: Who to ask
+      function: whoToAsk
+      actionVerb: GET
+      description: Recommends team members who authored related decisions or worked on the component or issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          description: Optional Jira issue key
+        component:
+          title: Component
+          type: string
+          description: Optional Jira component name
+        topic:
+          title: Topic
+          type: string
+          description: Optional topic keywords
+
+    - key: record-decision
+      name: Record decision
+      function: recordDecision
+      actionVerb: CREATE
+      description: Records a new decision extracted from a thread or conversation into Precedent.
+      inputs:
+        title:
+          title: Decision title
+          type: string
+          description: Concise imperative title (max 120 chars), e.g. Use Postgres, not DynamoDB
+        summary:
+          title: Summary
+          type: string
+          description: Short summary of what was decided (max 500 chars)
+        rationale:
+          title: Rationale
+          type: string
+          description: Why this decision was made and alternatives considered
+        issueKey:
+          title: Issue key
+          type: string
+          description: Optional Jira issue key where the decision occurred
+        pageId:
+          title: Page ID
+          type: string
+          description: Optional Confluence page ID where the decision occurred
+        projectKey:
+          title: Project key
+          type: string
+          description: Optional Jira project key if no issueKey is provided
+        status:
+          title: Status
+          type: string
+          description: Decision status (accepted or proposed)
+        decidedByAccountIds:
+          title: Decider account IDs
+          type: string
+          description: Optional comma-separated Atlassian accountIds of deciders
+
+    - key: supersede-decision
+      name: Supersede decision
+      function: supersedeDecision
+      actionVerb: UPDATE
+      description: Marks an older decision as superseded by an existing or newly recorded decision.
+      inputs:
+        decisionId:
+          title: Decision ID
+          type: string
+          description: ID of the older decision being superseded
+        newDecisionId:
+          title: New decision ID
+          type: string
+          description: ID of the replacement decision if it already exists
+        newTitle:
+          title: New decision title
+          type: string
+          description: Title for a new replacement decision if newDecisionId is omitted
+        reason:
+          title: Reason
+          type: string
+          description: Explanation for superseding the earlier decision
+
+    - key: list-recent-decisions
+      name: List recent decisions
+      function: listRecentDecisions
+      actionVerb: GET
+      description: Lists recently recorded decisions in a project or workspace.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          description: Optional Jira project key filter
+        days:
+          title: Days
+          type: integer
+          description: Lookback window in days (default 90)
+        limit:
+          title: Limit
+          type: integer
+          description: Maximum number of decisions to return (default 10)
+
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent
+      tools:
+        - get-work-briefing
+        - search-decisions
+        - check-decision-conflicts
+        - find-prior-attempts
+        - who-to-ask
+        - record-decision
+
+  graph:connector:
+    - key: precedent-decisions
+      name: Precedent Decisions
+      icons:
+        light: resource:app-icons;icon-light.svg
+        dark: resource:app-icons;icon-dark.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: mirror
+        supportsIncrementalSync: true
+      datasource:
+        onConnectionChange:
+          function: onConnectionChange
+
+  function:
+    - key: jiraCommentCreated
+      handler: index.jiraCommentCreated
+    - key: jiraIssueChanged
+      handler: index.jiraIssueChanged
+    - key: confluencePageChanged
+      handler: index.confluencePageChanged
+    - key: confCommentCreated
+      handler: index.confluenceCommentCreated
+    - key: graphIngestConsumer
+      handler: index.graphIngestConsumer
+      timeoutSeconds: 120
+    - key: reconcileScheduled
+      handler: index.reconcileScheduled
+      timeoutSeconds: 120
+    - key: onConnectionChange
+      handler: index.onConnectionChange
+    - key: getWorkBriefing
+      handler: index.getWorkBriefing
+    - key: searchDecisions
+      handler: index.searchDecisions
+    - key: checkDecisionConflicts
+      handler: index.checkDecisionConflicts
+    - key: findPriorAttempts
+      handler: index.findPriorAttempts
+    - key: whoToAsk
+      handler: index.whoToAsk
+    - key: recordDecision
+      handler: index.recordDecision
+    - key: supersedeDecision
+      handler: index.supersedeDecision
+    - key: listRecentDecisions
+      handler: index.listRecentDecisions
+    - key: issuePanelResolver
+      handler: index.issuePanelResolver
+    - key: globalPageResolver
+      handler: index.globalPageResolver
+    - key: adminResolver
+      handler: index.adminResolver
+
+resources:
+  - key: issue-panel-ui
+    path: src/frontend/issue-panel/index.jsx
+  - key: global-page-ui
+    path: src/frontend/global-page/index.jsx
+  - key: admin-page-ui
+    path: src/frontend/admin-page/index.jsx
+  - key: agent-resource
+    path: resources/agent
+  - key: app-icons
+    path: assets

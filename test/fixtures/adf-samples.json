@@ -1,0 +1,54 @@
+{
+  "simpleComment": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          { "type": "text", "text": "We decided to use " },
+          { "type": "text", "text": "Postgres", "marks": [{ "type": "strong" }] },
+          { "type": "text", "text": " instead of DynamoDB for " },
+          { "type": "inlineCard", "attrs": { "url": "https://example.atlassian.net/browse/PAY-12" } }
+        ]
+      }
+    ]
+  },
+  "structuredPage": {
+    "type": "doc",
+    "version": 1,
+    "content": [
+      {
+        "type": "heading",
+        "attrs": { "level": 2 },
+        "content": [{ "type": "text", "text": "Decision" }]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          { "type": "mention", "attrs": { "id": "acc-1", "text": "@Alex" } },
+          { "type": "text", "text": " approved " },
+          { "type": "status", "attrs": { "text": "ACCEPTED", "color": "green" } }
+        ]
+      },
+      {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "Use Auth0 OIDC" }] }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "Relates to PAY-20" }] }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "confluenceStorage": "<h2>Decision</h2><p>We decided to standardize on <strong>Zod</strong> for PAY-31 &amp; PAY-32.</p><ac:structured-macro ac:name=\"jira\"><ac:parameter ac:name=\"key\">PAY-33</ac:parameter></ac:structured-macro><ul><li>Option A: Zod</li><li>Option B: Joi</li></ul>"
+}

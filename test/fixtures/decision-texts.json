@@ -1,0 +1,186 @@
+[
+  {
+    "id": "pos-1",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "We decided to use Postgres, not DynamoDB, because we need ACID transactions for ledger entries.",
+    "meta": {}
+  },
+  {
+    "id": "pos-2",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Decision: Go with Auth0 OIDC SSO instead of building custom JWT authentication.",
+    "meta": {}
+  },
+  {
+    "id": "pos-3",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "/decision Standardize on Zod for runtime payload validation across all API boundaries.",
+    "meta": {}
+  },
+  {
+    "id": "pos-4",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "#decision Use Redis Streams for idempotent webhook deduplication and replay protection.",
+    "meta": {}
+  },
+  {
+    "id": "pos-5",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "ADR-004: Eventual Consistency for Analytics Pipeline\n\n## Status\nAccepted\n\n## Decision\nWe will publish domain events to SQS rather than synchronous HTTP callbacks.\n\n## Rationale\nAvoids cascading timeouts during traffic spikes.",
+    "meta": { "isAdrPage": true, "titleHint": "ADR-004: Eventual Consistency for Analytics Pipeline" }
+  },
+  {
+    "id": "pos-6",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Resolution: Keep session TTL at 15 minutes with refresh rotation because of SOC2 compliance.",
+    "meta": {}
+  },
+  {
+    "id": "pos-7",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Final choice: Pin Node runtime to 22.x LTS for all Forge functions due to native fetch stability.",
+    "meta": {}
+  },
+  {
+    "id": "pos-8",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Approved: Migrate static assets to CloudFront CDN with immutable cache headers.",
+    "meta": { "authorRole": "Staff Architect" }
+  },
+  {
+    "id": "pos-9",
+    "expected": true,
+    "expectedStatus": "proposed",
+    "text": "Let's go with Stripe Billing over Chargebee to minimize PCI scope.",
+    "meta": {}
+  },
+  {
+    "id": "pos-10",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Won't build custom retry scheduler; we'll use Forge async events queue instead because it handles backoff natively.",
+    "meta": {}
+  },
+  {
+    "id": "pos-11",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Outcome: Use ULIDs instead of auto-increment integers for public order IDs to avoid enumeration.",
+    "meta": {}
+  },
+  {
+    "id": "pos-12",
+    "expected": true,
+    "expectedStatus": "proposed",
+    "text": "We agreed to deprecate the legacy v1 XML endpoint by Q2 and require REST JSON v2.",
+    "meta": {}
+  },
+  {
+    "id": "pos-13",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Rejected: GraphQL federation for internal microservices due to operational overhead and schema drift.",
+    "meta": {}
+  },
+  {
+    "id": "pos-14",
+    "expected": true,
+    "expectedStatus": "proposed",
+    "text": "After comparing Kafka and RabbitMQ, we opted for SQS + SNS for lower ops burden.",
+    "meta": {}
+  },
+  {
+    "id": "pos-15",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "We'll not support IE11 or legacy EdgeHTML; moving forward with evergreen Chromium and Firefox only.",
+    "meta": {}
+  },
+  {
+    "id": "pos-16",
+    "expected": true,
+    "expectedStatus": "accepted",
+    "text": "Use OpenTelemetry Collector sidecars for trace ingestion across payment workers.",
+    "meta": { "labels": ["decision"] }
+  },
+  {
+    "id": "neg-1",
+    "expected": false,
+    "text": "Should we use Postgres or DynamoDB for the ledger service?",
+    "meta": {}
+  },
+  {
+    "id": "neg-2",
+    "expected": false,
+    "text": "What do you think about switching to Redis? Maybe we could benchmark it next sprint.",
+    "meta": {}
+  },
+  {
+    "id": "neg-3",
+    "expected": false,
+    "text": "LGTM, merged PR #42 and moved ticket to In Review.",
+    "meta": {}
+  },
+  {
+    "id": "neg-4",
+    "expected": false,
+    "text": "Reproduced the timeout bug on staging; investigating connection pool settings now.",
+    "meta": {}
+  },
+  {
+    "id": "neg-5",
+    "expected": false,
+    "text": "TODO: evaluate SSO providers and compare pricing before Friday.",
+    "meta": {}
+  },
+  {
+    "id": "neg-6",
+    "expected": false,
+    "text": "Open question: should session TTL be 15m or 30m for mobile clients?",
+    "meta": {}
+  },
+  {
+    "id": "neg-7",
+    "expected": false,
+    "text": "Assigned to @alex for code review. Thanks!",
+    "meta": {}
+  },
+  {
+    "id": "neg-8",
+    "expected": false,
+    "text": "FYI: updated the README with local Docker setup instructions.",
+    "meta": {}
+  },
+  {
+    "id": "neg-9",
+    "expected": false,
+    "text": "We might go with Stripe if compliance signs off, still pending review.",
+    "meta": {}
+  },
+  {
+    "id": "neg-10",
+    "expected": false,
+    "text": "Could we consider deprecating v1 XML later? Not sure yet.",
+    "meta": {}
+  },
+  {
+    "id": "neg-11",
+    "expected": false,
+    "text": "Hi team, the CI build is green again after clearing the cache.",
+    "meta": {}
+  },
+  {
+    "id": "neg-12",
+    "expected": false,
+    "text": "ok +1",
+    "meta": {}
+  }
+]
