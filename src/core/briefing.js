@@ -3,6 +3,7 @@
  */
 
 import { adfToText } from '../utils/adf.js';
+import { logWarn } from '../utils/logger.js';
 import { truncate } from '../utils/text.js';
 import { isWithinDays, nowIso, toEpochMs } from '../utils/time.js';
 import { getIssue, getIssueComments, getSiteBaseUrl, normalizeJiraIssue, searchJql } from '../integrations/jira.js';
@@ -258,8 +259,7 @@ export async function buildWorkBriefing(issueKey, { limit = DEFAULT_LIST_LIMIT }
   });
 
   // Search related issues in same project/components for prior attempts and incidents
-  const jql = buildRelatedIssuesJql(issue);
-  const relatedIssues = jql ? await searchJql(jql, { asUser: true, maxResults: 25 }) : [];
+  const relatedIssues = await fetchRelatedIssues(issue);
 
   const { priorAttempts, priorAttemptsTruncated, incidents, incidentsTruncated } =
     classifyPriorWork({
@@ -321,22 +321,52 @@ export async function buildWorkBriefing(issueKey, { limit = DEFAULT_LIST_LIMIT }
 }
 
 /**
- * Builds a bounded JQL query to fetch prior attempts & incidents in the same project/component.
+ * Builds bounded JQL queries for prior attempts and incidents.
+ * Deliberately avoids `issuetype`/`priority` value lists: Jira rejects the whole query (HTTP 400)
+ * when a named value does not exist in the project, and classification happens in code anyway.
  *
  * @param {{ projectKey: string, components: string[] }} issue
- * @returns {string}
+ * @returns {string[]}
  */
-function buildRelatedIssuesJql(issue) {
-  if (!issue.projectKey) return '';
-  const escapedProject = issue.projectKey.replace(/[^A-Z0-9_]/gi, '');
-  if (issue.components?.length) {
-    const comps = issue.components
-      .slice(0, 3)
-      .map((c) => `"${c.replace(/"/g, '\\"')}"`)
-      .join(', ');
-    return `project = ${escapedProject} AND (component in (${comps}) OR issuetype in (Incident, Bug) OR resolution is not EMPTY) ORDER BY updated DESC`;
+export function buildRelatedIssuesJqls(issue) {
+  if (!issue?.projectKey) return [];
+  const project = issue.projectKey.replace(/[^A-Z0-9_]/gi, '');
+  if (!project) return [];
+  const comps = (issue.components || [])
+    .slice(0, 3)
+    .map((c) => `"${String(c).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
+    .join(', ');
+  const scope = comps ? ` AND component in (${comps})` : '';
+  return [
+    // resolved as Won't Do / Duplicate / Rejected etc. (classified in code)
+    `project = ${project}${scope} AND resolution is not EMPTY ORDER BY updated DESC`,
+    // recent activity pool for incidents / high-severity bugs (classified in code)
+    `project = ${project}${scope} AND updated >= -180d ORDER BY updated DESC`,
+  ];
+}
+
+/**
+ * Runs the related-issue queries; a failing query is logged and skipped, never fatal.
+ *
+ * @param {{ projectKey: string, components: string[] }} issue
+ * @returns {Promise<any[]>}
+ */
+async function fetchRelatedIssues(issue) {
+  const byKey = new Map();
+  for (const jql of buildRelatedIssuesJqls(issue)) {
+    try {
+      const rows = await searchJql(jql, { asUser: true, maxResults: 25 });
+      for (const row of rows) {
+        if (row?.key && !byKey.has(row.key)) byKey.set(row.key, row);
+      }
+    } catch (err) {
+      logWarn('briefing.related_query_failed', {
+        outcome: 'skipped',
+        error: err instanceof Error ? err.message.slice(0, 160) : 'unknown',
+      });
+    }
   }
-  return `project = ${escapedProject} AND (issuetype in (Incident, Bug) OR resolution is not EMPTY) ORDER BY updated DESC`;
+  return [...byKey.values()];
 }
 
 /**
