@@ -29,3 +29,10 @@
 
 7. **Product Event Trigger Latency**:
    - Jira and Confluence product triggers are delivered asynchronously by Atlassian (typically a few seconds to ~3 minutes). Manual recording in the Issue Panel and Rovo actions are immediate.
+
+8. **English-Only Heuristic Detection & Proper-Noun Proposals**:
+   - `src/core/detect.js` heuristic cue phrases are English-only.
+   - A conversational cue (e.g., `"We decided to..."`) paired with a capitalized product name and no other structural signal can still produce a `proposed` decision; however, `proposed` decisions are never pushed into Teamwork Graph (`GRAPH_STATUSES` only allows `accepted`, `superseded`, `reversed`).
+
+9. **KVS Prefix Scan Cap (`maxItems = 500`)**:
+   - `listAllDecisionsWithMeta` / `adminResolver` / `reconcileScheduled` scan up to 500 decisions via KVS prefix query to fit within Forge function execution budgets. When the cap is reached, `decisionsTruncated: true` is logged (`store.decisions.truncated`) and surfaced in **Precedent settings**.

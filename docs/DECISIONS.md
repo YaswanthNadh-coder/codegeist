@@ -21,3 +21,39 @@
 ## ADR-005: Plain JavaScript (ESM) + JSDoc + UI Kit (`@forge/react`)
 - **Context**: Maximize build velocity, zero TypeScript transpile overhead, native Atlassian Design System rendering.
 - **Decision**: `"type": "module"` ESM across `src/`, `test/`, `scripts/`, JSDoc type annotations, and `@forge/react` UI Kit 2 (`render: native`) for Issue Panel, Global Page, and Admin Page.
+
+---
+
+## Fix & Verification Log (F1–F9, 13 Dec 2026)
+
+- **F1 (`255e6b6`) — Resilient Briefing JQL (`src/core/briefing.js`)**:
+  - *Before*: `test/unit/briefingResilience.test.js` **failed 2 / passed 1** (`buildRelatedIssuesJqls is not a function`; HTTP 400 uncaught error on `issuetype in (Incident, Bug)`).
+  - *After*: Replaced with `buildRelatedIssuesJqls` (never names `issuetype`/`priority`) + per-query `fetchRelatedIssues` try/catch; `briefingResilience.test.js` **3/3 passed**.
+- **F2 (`43e0981`) — Heuristic Decision Detection (`src/core/detect.js`)**:
+  - *Before*: `test/unit/detectRegression.test.js` **failed 6 / passed 6** (false positives on lunch/pizza/meet/outdated-ADR; missed `"Agreed: we will go with Kafka..."`; non-trimmed title `"After discussion..."`).
+  - *After*: Added corroboration cap, predicate historical reference & cue-sentence question penalties, `will_go_with`/`agreed_prefix` cues, and `trimTitleSentence()`; `detectRegression.test.js` **12/12 passed** and all 31 `detect.test.js` tests remained green.
+- **F3 (`dc3960f`) — Graph Ingest Loop Prevention (`src/store/decisions.js`, `src/handlers/async/graphIngestConsumer.js`)**:
+  - *Before*: `test/unit/graphReingest.test.js` **failed 1/1** (`expected 2 to be 1` — `updateDecision` bumped `seq` on ingest bookkeeping, causing `reconcileScheduled` to re-queue infinitely).
+  - *After*: Added `setGraphState()` (no `seq`/`updatedAt` bump); `graphReingest.test.js` **passed** with 0 hourly re-queues.
+- **F4 (`89ecad0`) — Reviewed-Only Graph Eligibility (`src/core/graphEligibility.js` & callers)**:
+  - *Before*: `test/unit/graphEligibility.test.js` missing module and `graphReingest.test.js` **failed 1 / passed 1** (consumer ingested unreviewed `proposed` decision).
+  - *After*: Added `GRAPH_STATUSES` (`accepted`, `superseded`, `reversed`), `isGraphEligible`, and `partitionForGraph`; **18/18** `graphEligibility` tests and **2/2** `graphReingest` tests passed.
+- **F5 (`5eaa18b`) — Graph Deletion on Ineligibility (`src/integrations/graph.js`, consumer, reconciler, resolvers, `onConnectionChange`)**:
+  - *Before*: `test/unit/graphRemoval.test.js` **failed 5/5** (`deleteObjectsByExternalId` never called; `graphIngestion=false` skipped removals; `DELETED` left `graph.ingested=true`).
+  - *After*: Added `deleteDecisionsFromGraph`, `recordRemovalResult`, `computeRemovalsOnConfigChange`, and removal triggers across resolvers/reconciler/connector delete; `graphRemoval.test.js` **5/5 passed**.
+- **F6 (`c26b277`) — No Fake Fallback Graph URLs (`src/integrations/graph.js`)**:
+  - *Before*: `test/unit/graphMapper.test.js` **failed 2 / passed 2** (`toGraphObject` emitted `https://atlassian.net/browse/...` when no site URL was available).
+  - *After*: Removed fake default URL; `toGraphObject` returns `null` without resolvable URL and `ingestDecisions` marks unmapped IDs as `rejectedIds` (`no_site_url`); `graphMapper.test.js` **4/4 passed**.
+- **F7 (`0c18a0f`) — `app.rovo` Metadata Check & Deploy Checklist (`scripts/check-rovo-metadata.mjs`, `docs/DEPLOY_CHECKLIST.md`)**:
+  - Verified `@forge/manifest@13.10.0` and `@forge/cli@16.1.0` are latest on npm; added `check-rovo-metadata.mjs` (`tag: preced` 6/8 chars, `skill: precedent-briefing` 18/55 chars) and live deploy step in `docs/DEPLOY_CHECKLIST.md`.
+- **F8 (`83a0bc7`) — Display Names, Supersede Validation, Required Action Inputs (`src/integrations/jira.js`, `src/core/briefing.js`, actions, `manifest.yml`)**:
+  - *Before*: `test/unit/f8Correctness.test.js` **failed 3/3** (raw `accountId` returned as `displayName`; self-supersede and non-existent `newDecisionId` accepted).
+  - *After*: Added `getUserDisplayNames` (`/rest/api/3/user/bulk`), `'Unknown user'` fallback + enrichment, supersede ID checks, and `required: true` on required action inputs; `f8Correctness.test.js` **3/3 passed** and `@forge/manifest.validate()` passed.
+- **F9 (`87c7881`) — KVS Index Retry & Visible Truncation (`src/store/decisions.js`, `adminResolver.js`, `admin-page`)**:
+  - *Before*: `test/unit/kvsScale.test.js` **failed 2/2** (`addToIndex` & `listAllDecisionsWithMeta` missing).
+  - *After*: Added verify-and-retry loop in `addToIndex` and `listAllDecisionsWithMeta` truncation flags surfaced in `getAdminState` and Admin UI; `kvsScale.test.js` **2/2 passed**.
+
+### Final Automated Suite Summary (`npx vitest run --reporter=verbose`)
+- **Test Files**: 15 passed (15)
+- **Tests**: 108 passed (108), 0 failed
+- **Duration**: 7.76s (ESLint clean across `src`, `test`, `scripts`)

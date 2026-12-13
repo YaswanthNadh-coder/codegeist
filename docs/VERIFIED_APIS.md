@@ -21,7 +21,7 @@ Every entry below was verified directly against Atlassian developer documentatio
 
 ## 4. `rovo:agent`, `rovo:skill`, & `action`
 - `action` required properties (`manifest-schema.json`): `key`, `function`, `description` (1–255 chars), `actionVerb` (`GET` | `CREATE` | `UPDATE` | `DELETE` | `TRIGGER`).
-- `ActionInput` scalar `type` enum (`CoreActionIOType`): `'boolean' | 'integer' | 'number' | 'string'` (no array type; `decidedByAccountIds` is modeled as comma-separated `string`).
+- `ActionInput` scalar `type` enum (`CoreActionIOType`): `'boolean' | 'integer' | 'number' | 'string'` (no array type; `decidedByAccountIds` is modeled as comma-separated `string`). `required: true` on action inputs (`get-work-briefing.issueKey`, `search-decisions.query`, `record-decision.title`, `record-decision.summary`, `supersede-decision.decisionId`) passes `@forge/manifest.validate()`.
 - `rovo:agent`: required `key`, `name` (<=30 chars), `prompt` (supports `resource:<resource-key>;<relative-path>`), optional `description` (<=255), `conversationStarters` (items <=85), `actions[]`, `skills[]`.
 - `rovo:skill` (`manifest-schema.json`): required `key`, `source: { dir }`, optional `dependencies: { tools: [] }`.
   - **Gotcha verified by `@forge/manifest.validate()`**: `allowed-tools` in `SKILL.md` frontmatter **must be a space-delimited string**, not a YAML array, and `SKILL.md` should document every tool listed in `dependencies.tools`.
@@ -36,6 +36,7 @@ Every entry below was verified directly against Atlassian developer documentatio
 - `graph:connector` (`manifest-schema.json`): required `key`, `name`, `icons: { light, dark }` (accepts `resource:<key>;<file>` or HTTPS URL), `objectTypes` (includes `atlassian:document`), `datasource: { onConnectionChange: { function } }`, optional `capabilities: { replicatesPermissions, syncFidelity, supportsIncrementalSync }`.
 - SDK (`@forge/teamwork-graph/out/types/objects/document.d.ts` & `common.d.ts`):
   - `graph.setObjects({ connectionId, objects, operationType })` returns `{ success, results: { accepted, rejected, validObjects } }`.
+  - `graph.deleteObjectsByExternalId({ objectType: 'atlassian:document', externalIds, connectionId })` deletes objects in batches (limit **100 externalIds/request**, **500/min**; Precedent batches at <=50).
   - `atlassian:document` (`DocumentObject`): requires `schemaVersion`, `id`, `updateSequenceNumber`, `displayName`, `url`, `createdAt`, `lastUpdatedAt`, `permissions`, and `'atlassian:document': { type: { category: 'DOCUMENT', mimeType }, content: { mimeType, text }, labels }`.
   - `associations`: `{ updateSequenceNumber, lastUpdatedAt, set: [{ associationType: 'issueIdOrKeys', values: [...] }] }` (up to 500 associations).
   - `permissions` principal types: `'USER' | 'GROUP' | 'EVERYONE' | 'ATLASSIAN_WORKSPACE' | 'CONTAINER'`.
@@ -47,6 +48,7 @@ Every entry below was verified directly against Atlassian developer documentatio
 
 ## 8. Granular & Classic OAuth Scopes + Jira/Confluence REST
 - Jira REST v3 enhanced search: `POST /rest/api/3/search/jql` with JSON body `{ jql, maxResults, fields }` (returns only IDs unless `fields` is explicitly passed).
+- Jira REST v3 bulk user lookup: `GET /rest/api/3/user/bulk?accountId=...` (repeated `accountId` query params; returns `{ values: [{ accountId, displayName, ... }] }`; uses `read:jira-user`).
 - Scopes used: `storage:app`, `read:jira-work`, `write:jira-work` (for optional `autoCommentOnConflict`), `read:jira-user`, `read:page:confluence`, `read:comment:confluence`, `read:space:confluence`, `write:object:jira`, `read:object:jira`, `delete:object:jira`.
 
 ## 9. Async Events (`@forge/events@3.0.12`)
