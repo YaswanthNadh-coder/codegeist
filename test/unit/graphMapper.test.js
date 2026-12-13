@@ -1,7 +1,30 @@
-import { describe, expect, it } from 'vitest';
-import { buildGraphObjectId, toGraphObject } from '../../src/integrations/graph.js';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+const setObjectsSpy = vi.fn(async () => ({ success: true, results: { rejected: [] } }));
+vi.mock('@forge/teamwork-graph', () => ({
+  graph: {
+    setObjects: (...args) => setObjectsSpy(...args),
+  },
+}));
+
+const store = new Map();
+vi.mock('@forge/kvs', () => ({
+  kvs: {
+    get: async (k) => store.get(k),
+    set: async (k, v) => {
+      store.set(k, JSON.parse(JSON.stringify(v)));
+    },
+  },
+}));
+
+import { buildGraphObjectId, ingestDecisions, toGraphObject } from '../../src/integrations/graph.js';
 
 describe('integrations/graph', () => {
+  beforeEach(() => {
+    setObjectsSpy.mockClear();
+    store.clear();
+  });
+
   it('maps a decision to a valid atlassian:document object without rationale or PII', () => {
     const decision = {
       id: 'dec-123',
@@ -81,5 +104,47 @@ describe('integrations/graph', () => {
       'https://demo.atlassian.net/'
     );
     expect(obj.url).toBe('https://demo.atlassian.net/browse/PAY-99');
+  });
+
+  it('returns null when neither source URL nor site URL is available', () => {
+    const obj = toGraphObject({
+      id: 'dec-no-url',
+      seq: 3,
+      title: 'Standardize on Zod',
+      summary: 'Use Zod for schema validation.',
+      rationale: '',
+      status: 'accepted',
+      decidedAt: '2026-12-02T00:00:00.000Z',
+      source: { type: 'manual', issueKey: 'PAY-99', url: '' },
+      scope: { projectKey: 'PAY' },
+      relatedIssueKeys: ['PAY-99'],
+    });
+    expect(obj).toBeNull();
+  });
+
+  it('marks decisions without resolvable URL as rejected (no_site_url) and skips setObjects', async () => {
+    const res = await ingestDecisions(
+      'conn-1',
+      [
+        {
+          id: 'dec-no-url',
+          seq: 3,
+          title: 'Standardize on Zod',
+          summary: 'Use Zod for schema validation.',
+          rationale: '',
+          status: 'accepted',
+          decidedAt: '2026-12-02T00:00:00.000Z',
+          source: { type: 'manual', issueKey: 'PAY-99', url: '' },
+          scope: { projectKey: 'PAY' },
+          relatedIssueKeys: ['PAY-99'],
+        },
+      ],
+      { siteUrl: '' }
+    );
+
+    expect(res.rejectedIds).toEqual(['dec-no-url']);
+    expect(res.succeededIds).toEqual([]);
+    expect(res.errors).toContain('no_site_url');
+    expect(setObjectsSpy).not.toHaveBeenCalled();
   });
 });

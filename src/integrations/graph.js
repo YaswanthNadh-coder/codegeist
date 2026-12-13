@@ -23,18 +23,30 @@ export function buildGraphObjectId(decisionId) {
 /**
  * Maps a stored `Decision` into a sanitized `atlassian:document` payload
  * matching `@forge/teamwork-graph` `DocumentObject` schema.
+ * Returns `null` when neither `decision.source.url` nor a valid `siteUrl` is available.
  *
  * @param {import('../core/decisionModel.js').Decision} decision
- * @param {string} [fallbackSiteUrl='https://atlassian.net']
+ * @param {string} [siteUrl='']
+ * @returns {Record<string, any> | null}
  */
-export function toGraphObject(decision, fallbackSiteUrl = 'https://atlassian.net') {
+export function toGraphObject(decision, siteUrl = '') {
   const safe = sanitizeDecisionForGraph(decision);
-  const baseUrl = fallbackSiteUrl.replace(/\/$/, '');
-  const resolvedUrl =
-    safe.url ||
-    (decision.source?.issueKey
-      ? `${baseUrl}/browse/${decision.source.issueKey}`
-      : `${baseUrl}/wiki`);
+  const baseUrl = typeof siteUrl === 'string' ? siteUrl.trim().replace(/\/$/, '') : '';
+  let resolvedUrl = safe.url;
+
+  if (!resolvedUrl && baseUrl) {
+    if (decision.source?.issueKey) {
+      resolvedUrl = `${baseUrl}/browse/${decision.source.issueKey}`;
+    } else if (decision.source?.spaceKey) {
+      resolvedUrl = `${baseUrl}/wiki/spaces/${decision.source.spaceKey}`;
+    } else {
+      resolvedUrl = baseUrl;
+    }
+  }
+
+  if (!resolvedUrl) {
+    return null;
+  }
 
   const labels = ['decision', safe.status, safe.projectKey].filter(Boolean);
 
@@ -131,7 +143,25 @@ export async function ingestDecisions(
 
   for (let i = 0; i < decisions.length; i += BATCH_SIZE) {
     const batch = decisions.slice(i, i + BATCH_SIZE);
-    const objects = batch.map((d) => toGraphObject(d, siteUrl || undefined));
+    /** @type {Array<{ decision: import('../core/decisionModel.js').Decision, object: Record<string, any> }>} */
+    const mappable = [];
+
+    for (const d of batch) {
+      const obj = toGraphObject(d, siteUrl);
+      if (!obj) {
+        allRejected.push(d.id);
+        allErrors.push('no_site_url');
+      } else {
+        mappable.push({ decision: d, object: obj });
+      }
+    }
+
+    if (mappable.length === 0) {
+      logError('graph.ingest.no_site_url', 'no_site_url', { batchCount: batch.length });
+      continue;
+    }
+
+    const objects = mappable.map((m) => m.object);
 
     try {
       const response = await graph.setObjects({
@@ -148,10 +178,10 @@ export async function ingestDecisions(
         allErrors.push(rej);
       }
 
-      for (const d of batch) {
+      for (const { decision: d } of mappable) {
         if (rejectedIdSet.has(d.id)) {
           allRejected.push(d.id);
-        } else if (response?.success || rejectedList.length < batch.length) {
+        } else if (response?.success || rejectedList.length < mappable.length) {
           allSucceeded.push(d.id);
         } else {
           allRejected.push(d.id);
@@ -161,17 +191,17 @@ export async function ingestDecisions(
       if (rejectedList.length > 0 || !response?.success) {
         logError('graph.ingest.partial_or_failed', response?.error || 'Rejected objects', {
           rejectedCount: rejectedList.length,
-          batchCount: batch.length,
+          batchCount: mappable.length,
         });
       } else {
         logEvent('graph.ingest.batch_ok', {
-          count: batch.length,
+          count: mappable.length,
           outcome: 'ok',
         });
       }
     } catch (err) {
-      logError('graph.ingest.exception', err, { batchCount: batch.length });
-      for (const d of batch) {
+      logError('graph.ingest.exception', err, { batchCount: mappable.length });
+      for (const { decision: d } of mappable) {
         allRejected.push(d.id);
       }
       allErrors.push(err instanceof Error ? err.message : String(err));
