@@ -7,7 +7,7 @@ import { loadConfig, saveConfig } from '../../core/config.js';
 import { computeRemovalsOnConfigChange, isGraphEligible } from '../../core/graphEligibility.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
-import { listAllDecisions } from '../../store/decisions.js';
+import { listAllDecisions, listAllDecisionsWithMeta } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
@@ -16,13 +16,15 @@ const resolver = new Resolver();
 
 resolver.define('getAdminState', async () => {
   const timer = createTimer('resolver.admin.get');
-  const [config, ingestState, projects, spaces, allDecisions] = await Promise.all([
+  const [config, ingestState, projects, spaces, scanResult] = await Promise.all([
     loadConfig(),
     getIngestState(),
     listProjects({ asUser: true }).catch(() => []),
     listSpaces({ asUser: true }).catch(() => []),
-    listAllDecisions({ maxItems: 500 }),
+    listAllDecisionsWithMeta({ maxItems: 500 }),
   ]);
+  const allDecisions = scanResult.decisions;
+  const decisionsTruncated = scanResult.truncated;
 
   /** @type {Record<string, number>} */
   const decisionCounts = { accepted: 0, proposed: 0, superseded: 0, reversed: 0, dismissed: 0 };
@@ -37,6 +39,7 @@ resolver.define('getAdminState', async () => {
     spacesCount: spaces.length,
     totalDecisions: allDecisions.length,
     eligibleDecisions,
+    decisionsTruncated,
     outcome: 'ok',
   });
 
@@ -48,6 +51,7 @@ resolver.define('getAdminState', async () => {
     decisionCounts,
     totalDecisions: allDecisions.length,
     eligibleDecisions,
+    decisionsTruncated,
   };
 });
 

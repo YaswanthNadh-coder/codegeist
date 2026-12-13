@@ -5,6 +5,7 @@
 import { kvs, WhereConditions } from '@forge/kvs';
 import { createDecisionRecord } from '../core/decisionModel.js';
 import { computeIdf, similarity, tokenize } from '../core/similarity.js';
+import { logWarn } from '../utils/logger.js';
 import { normalizeTitle } from '../utils/text.js';
 import { nowIso, toEpochMs } from '../utils/time.js';
 import { nextSeq } from './seq.js';
@@ -39,17 +40,26 @@ export function buildSourceDedupeKey(source, title) {
 }
 
 /**
- * Adds `decisionId` to an array index stored at `indexKey`.
+ * Adds `decisionId` to an array index stored at `indexKey`, re-reading to verify
+ * and retrying up to `maxRetries` times to mitigate concurrent read-modify-write races.
  *
  * @param {string} indexKey
  * @param {string} decisionId
+ * @param {number} [maxRetries=3]
  */
-async function addToIndex(indexKey, decisionId) {
-  const existing = /** @type {string[] | undefined} */ (await kvs.get(indexKey));
-  const list = Array.isArray(existing) ? existing : [];
-  if (!list.includes(decisionId)) {
+export async function addToIndex(indexKey, decisionId, maxRetries = 3) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const existing = /** @type {string[] | undefined} */ (await kvs.get(indexKey));
+    const list = Array.isArray(existing) ? [...existing] : [];
+    if (list.includes(decisionId)) return;
+
     list.push(decisionId);
     await kvs.set(indexKey, list);
+
+    const verified = /** @type {string[] | undefined} */ (await kvs.get(indexKey));
+    if (Array.isArray(verified) && verified.includes(decisionId)) {
+      return;
+    }
   }
 }
 
@@ -229,15 +239,16 @@ export async function listDecisionsByIssue(issueKey) {
 }
 
 /**
- * Scans all stored decisions via KVS prefix query (capped at `maxItems`).
+ * Scans stored decisions via KVS prefix query up to `maxItems`, returning `{ decisions, truncated }`.
  *
  * @param {{ maxItems?: number }} [options]
- * @returns {Promise<Decision[]>}
+ * @returns {Promise<{ decisions: Decision[], truncated: boolean }>}
  */
-export async function listAllDecisions({ maxItems = 500 } = {}) {
+export async function listAllDecisionsWithMeta({ maxItems = 500 } = {}) {
   /** @type {Decision[]} */
   const out = [];
   let cursor;
+  let truncated = false;
 
   do {
     let q = kvs
@@ -248,16 +259,41 @@ export async function listAllDecisions({ maxItems = 500 } = {}) {
       q = q.cursor(cursor);
     }
     const page = await q.getMany();
-    for (const item of page.results || []) {
-      if (item?.value) {
-        out.push(/** @type {Decision} */ (item.value));
+    const results = page.results || [];
+    for (let idx = 0; idx < results.length; idx += 1) {
+      const item = results[idx];
+      if (!item?.value) continue;
+      if (out.length >= maxItems) {
+        truncated = true;
+        break;
       }
-      if (out.length >= maxItems) break;
+      out.push(/** @type {Decision} */ (item.value));
     }
-    cursor = out.length < maxItems ? page.nextCursor : undefined;
+    if (out.length >= maxItems && page.nextCursor) {
+      truncated = true;
+    }
+    cursor = !truncated && out.length < maxItems ? page.nextCursor : undefined;
   } while (cursor);
 
-  return out.sort((a, b) => toEpochMs(b.decidedAt) - toEpochMs(a.decidedAt));
+  if (truncated) {
+    logWarn('store.decisions.truncated', { maxItems, outcome: 'truncated' });
+  }
+
+  return {
+    decisions: out.sort((a, b) => toEpochMs(b.decidedAt) - toEpochMs(a.decidedAt)),
+    truncated,
+  };
+}
+
+/**
+ * Scans all stored decisions via KVS prefix query (capped at `maxItems`).
+ *
+ * @param {{ maxItems?: number }} [options]
+ * @returns {Promise<Decision[]>}
+ */
+export async function listAllDecisions({ maxItems = 500 } = {}) {
+  const { decisions } = await listAllDecisionsWithMeta({ maxItems });
+  return decisions;
 }
 
 /**

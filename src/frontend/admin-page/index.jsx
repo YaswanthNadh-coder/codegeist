@@ -51,6 +51,7 @@ function AdminPageApp() {
   const [decisionCounts, setDecisionCounts] = useState({});
   const [totalDecisions, setTotalDecisions] = useState(0);
   const [eligibleDecisions, setEligibleDecisions] = useState(0);
+  const [decisionsTruncated, setDecisionsTruncated] = useState(false);
 
   const loadAdmin = useCallback(async () => {
     setLoading(true);
@@ -86,6 +87,7 @@ function AdminPageApp() {
       setDecisionCounts(res?.decisionCounts || {});
       setTotalDecisions(res?.totalDecisions || 0);
       setEligibleDecisions(res?.eligibleDecisions || 0);
+      setDecisionsTruncated(Boolean(res?.decisionsTruncated));
     } catch (err) {
       setNotice({
         appearance: 'error',
@@ -258,6 +260,11 @@ function AdminPageApp() {
             <Text>Reversed</Text>
             <Badge appearance="removed">{decisionCounts.reversed || 0}</Badge>
           </Inline>
+          {decisionsTruncated ? (
+            <SectionMessage appearance="warning" title="Scan cap reached">
+              <Text>Showing first {totalDecisions} decisions (KVS scan cap).</Text>
+            </SectionMessage>
+          ) : null}
 
           <Text>
             Connection ID: {ingestState?.connectionId || 'Not connected (enable in Atlassian Admin → Teamwork Graph)'}
