@@ -10,8 +10,8 @@
      ```yaml
      app:
        rovo:
-         tag: precedent
-         description: Decision memory, briefings, and conflict warnings for engineering teams.
+         tag: preced
+         description: Decision memory, briefings, and conflict warnings for teams.
          keywords: [decisions, adr, context]
      ```
 
