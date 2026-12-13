@@ -4,7 +4,7 @@
 
 import Resolver from '@forge/resolver';
 import { loadConfig, saveConfig } from '../../core/config.js';
-import { isGraphEligible } from '../../core/graphEligibility.js';
+import { computeRemovalsOnConfigChange, isGraphEligible } from '../../core/graphEligibility.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
 import { listAllDecisions } from '../../store/decisions.js';
@@ -53,6 +53,7 @@ resolver.define('getAdminState', async () => {
 
 resolver.define('saveAdminConfig', async ({ payload }) => {
   const timer = createTimer('resolver.admin.save');
+  const prevConfig = await loadConfig();
   const next = await saveConfig({
     allowedProjects: Array.isArray(payload?.allowedProjects) ? payload.allowedProjects : [],
     allowedSpaces: Array.isArray(payload?.allowedSpaces) ? payload.allowedSpaces : [],
@@ -60,8 +61,19 @@ resolver.define('saveAdminConfig', async ({ payload }) => {
     autoCommentOnConflict: Boolean(payload?.autoCommentOnConflict),
     confidenceThreshold: Number(payload?.confidenceThreshold ?? 0.42),
   });
-  timer.done({ allowedProjects: next.allowedProjects.length, outcome: 'ok' });
-  return { config: next };
+
+  const allDecisions = await listAllDecisions({ maxItems: 500 });
+  const removalIds = computeRemovalsOnConfigChange(prevConfig, next, allDecisions);
+  if (removalIds.length > 0) {
+    await enqueueGraphIngest(removalIds, { operationType: 'NORMAL', force: true });
+  }
+
+  timer.done({
+    allowedProjects: next.allowedProjects.length,
+    removalsQueued: removalIds.length,
+    outcome: 'ok',
+  });
+  return { config: next, removalsQueued: removalIds.length };
 });
 
 resolver.define('runBackfill', async () => {

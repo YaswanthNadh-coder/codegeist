@@ -17,8 +17,8 @@ Precedent exposes 6 structured tools (`get-work-briefing`, `search-decisions`, `
 - **Qualifying files**: `manifest.yml` (`rovo:mcp`), `src/handlers/actions/*.js`, `src/core/permissions.js`, `scripts/print-client-config.mjs`, `scripts/mcp-smoke-test.mjs`.
 
 ### 3. Teamwork Graph (`graph:connector`)
-Precedent registers a `graph:connector` module (`precedent-decisions`) using `@forge/teamwork-graph` to project allow-listed, PII-sanitized decisions as `atlassian:document` objects with `issueIdOrKeys` associations into Atlassian's Teamwork Graph via an async `@forge/events` queue (`graph-ingest-queue`) and hourly reconciler (`reconcileScheduled`), surfacing decisions inside Rovo Search and Chat.
-- **Qualifying files**: `manifest.yml` (`graph:connector`, `consumer`, `scheduledTrigger`), `src/integrations/graph.js`, `src/core/sanitize.js`, `src/handlers/graph/onConnectionChange.js`, `src/handlers/async/graphIngestConsumer.js`, `src/handlers/async/reconcileScheduled.js`.
+Precedent registers a `graph:connector` module (`precedent-decisions`) using `@forge/teamwork-graph` (`syncFidelity: mirror`) to project reviewed (`accepted`, `superseded`, `reversed`), allow-listed, PII-sanitized decisions as `atlassian:document` objects with `issueIdOrKeys` associations into Atlassian's Teamwork Graph via an async `@forge/events` queue (`graph-ingest-queue`) and hourly reconciler (`reconcileScheduled`), surfacing decisions inside Rovo Search and Chat. Dismissing a decision, removing a project/space from the allow-list, or disabling graph ingestion automatically deletes those objects via `graph.deleteObjectsByExternalId`.
+- **Qualifying files**: `manifest.yml` (`graph:connector`, `consumer`, `scheduledTrigger`), `src/core/graphEligibility.js`, `src/integrations/graph.js`, `src/core/sanitize.js`, `src/handlers/graph/onConnectionChange.js`, `src/handlers/async/graphIngestConsumer.js`, `src/handlers/async/reconcileScheduled.js`.
 
 ### 4. Atlassian Marketplace
 Marketplace listing metadata and review tracking live in `marketplace/listing.md` and `marketplace/review-ticket.md`.

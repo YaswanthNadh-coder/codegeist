@@ -4,7 +4,8 @@
 
 import Resolver from '@forge/resolver';
 import { loadConfig } from '../../core/config.js';
-import { filterViewableDecisions, isProjectAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
+import { filterViewableDecisions } from '../../core/permissions.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -92,8 +93,14 @@ resolver.define('supersedeDecision', async ({ payload, context }) => {
   const updated = await markSuperseded({ decisionId: oldDec.id, newDecisionId: replacement.id });
 
   const config = await loadConfig();
-  if (config.graphIngestion && isProjectAllowed(oldDec.scope?.projectKey, config)) {
-    await enqueueGraphIngest([oldDec.id, replacement.id], { operationType: 'NORMAL' });
+  const idsToSync = [oldDec, replacement]
+    .filter((d) => isGraphEligible(d, config) || d?.graph?.ingested === true)
+    .map((d) => d.id);
+  if (idsToSync.length > 0) {
+    await enqueueGraphIngest(idsToSync, {
+      operationType: 'NORMAL',
+      force: oldDec.graph?.ingested === true,
+    });
   }
 
   return { updated, replacement };
@@ -109,8 +116,11 @@ resolver.define('dismissDecision', async ({ payload }) => {
     return { error: 'Decision not found.' };
   }
   const config = await loadConfig();
-  if (config.graphIngestion && isProjectAllowed(updated.scope?.projectKey, config)) {
-    await enqueueGraphIngest([updated.id], { operationType: 'NORMAL' });
+  if (isGraphEligible(updated, config) || updated.graph?.ingested === true) {
+    await enqueueGraphIngest([updated.id], {
+      operationType: 'NORMAL',
+      force: updated.graph?.ingested === true,
+    });
   }
   return { updated };
 });

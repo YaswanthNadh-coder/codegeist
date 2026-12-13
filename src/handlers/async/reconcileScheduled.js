@@ -23,7 +23,8 @@ export async function reconcileScheduled() {
   ]);
 
   let staleDismissed = 0;
-  /** @type {string[]} */
+  let hasRemovals = false;
+  /** @type {Set<string>} */
   const needsIngest = new Set(ingestState.pendingIds || []);
 
   for (const d of allDecisions) {
@@ -36,6 +37,10 @@ export async function reconcileScheduled() {
     ) {
       await updateDecision(d.id, { status: 'dismissed' });
       staleDismissed += 1;
+      if (d.graph?.ingested === true) {
+        needsIngest.add(d.id);
+        hasRemovals = true;
+      }
       continue;
     }
 
@@ -44,12 +49,18 @@ export async function reconcileScheduled() {
       (!d.graph?.ingested || (d.graph?.lastSeq || 0) < d.seq)
     ) {
       needsIngest.add(d.id);
+    } else if (!isGraphEligible(d, config) && d.graph?.ingested === true) {
+      needsIngest.add(d.id);
+      hasRemovals = true;
     }
   }
 
   let queued = 0;
   if (needsIngest.size > 0 && ingestState.connectionId) {
-    const res = await enqueueGraphIngest([...needsIngest], { operationType: 'NORMAL' });
+    const res = await enqueueGraphIngest([...needsIngest], {
+      operationType: 'NORMAL',
+      force: hasRemovals,
+    });
     queued = res.queued || 0;
   }
 

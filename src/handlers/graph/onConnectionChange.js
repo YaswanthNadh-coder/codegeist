@@ -4,7 +4,7 @@
 
 import { loadConfig } from '../../core/config.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
-import { listAllDecisions } from '../../store/decisions.js';
+import { listAllDecisions, setGraphState } from '../../store/decisions.js';
 import { clearConnection, setConnectionId } from '../../store/ingestState.js';
 import { createTimer, logEvent } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
@@ -48,6 +48,12 @@ export async function onConnectionChange(request) {
 
   if (action === 'DELETED') {
     await clearConnection();
+    const all = await listAllDecisions({ maxItems: 500 });
+    await Promise.all(
+      all
+        .filter((d) => d.graph?.ingested === true)
+        .map((d) => setGraphState(d.id, { ingested: false }))
+    );
     timer.done({ action, outcome: 'ok' });
     return { status: 'SUCCESS' };
   }

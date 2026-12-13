@@ -1,18 +1,19 @@
 /**
- * @fileoverview Async consumer for `graph-ingest-queue`. Batches decisions to Teamwork Graph.
+ * @fileoverview Async consumer for `graph-ingest-queue`. Batches decisions to Teamwork Graph
+ * and deletes decisions that are no longer eligible.
  */
 
 import { loadConfig } from '../../core/config.js';
 import { partitionForGraph } from '../../core/graphEligibility.js';
-import { ingestDecisions } from '../../integrations/graph.js';
+import { deleteDecisionsFromGraph, ingestDecisions } from '../../integrations/graph.js';
 import { getSiteBaseUrl } from '../../integrations/jira.js';
 import { getDecision, setGraphState } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer, logWarn } from '../../utils/logger.js';
 
 /**
- * Processes a batch of `decisionIds` from `graph-ingest-queue` and ingests sanitized
- * projections into Teamwork Graph.
+ * Processes a batch of `decisionIds` from `graph-ingest-queue`, ingesting eligible decisions
+ * and removing previously ingested ones that lost eligibility.
  *
  * @param {{ body?: { decisionIds?: string[], operationType?: 'NORMAL' | 'BACKFILL' } }} event
  */
@@ -28,41 +29,65 @@ export async function graphIngestConsumer(event) {
   }
 
   const [config, ingestState] = await Promise.all([loadConfig(), getIngestState()]);
-  if (!config.graphIngestion || !ingestState.connectionId) {
+  if (!ingestState.connectionId) {
     logWarn('graph.consumer.skipped', {
       outcome: 'skipped',
-      hasConnection: Boolean(ingestState.connectionId),
+      hasConnection: false,
       graphIngestion: config.graphIngestion,
     });
     return;
   }
 
   const loaded = await Promise.all(decisionIds.map((id) => getDecision(id)));
-  const { toIngest: allowFiltered } = partitionForGraph(loaded.filter(Boolean), config);
+  const { toIngest, toRemove } = partitionForGraph(loaded.filter(Boolean), config);
 
-  if (allowFiltered.length === 0) {
+  if (toIngest.length === 0 && toRemove.length === 0) {
     timer.done({ outcome: 'no_eligible_decisions' });
     return;
   }
 
-  const siteUrl = await getSiteBaseUrl().catch(() => '');
-  const result = await ingestDecisions(ingestState.connectionId, allowFiltered, {
-    siteUrl,
-    operationType,
-  });
+  let succeededCount = 0;
+  let rejectedCount = 0;
+  let deletedCount = 0;
+  let deleteFailedCount = 0;
 
-  await Promise.all(
-    result.succeededIds.map(async (id) => {
-      const dec = allowFiltered.find((d) => d.id === id);
-      if (dec) {
-        await setGraphState(id, { ingested: true, lastSeq: dec.seq });
-      }
-    })
-  );
+  if (config.graphIngestion && toIngest.length > 0) {
+    const siteUrl = await getSiteBaseUrl().catch(() => '');
+    const result = await ingestDecisions(ingestState.connectionId, toIngest, {
+      siteUrl,
+      operationType,
+    });
+    succeededCount = result.succeededIds.length;
+    rejectedCount = result.rejectedIds.length;
+
+    await Promise.all(
+      result.succeededIds.map(async (id) => {
+        const dec = toIngest.find((d) => d.id === id);
+        if (dec) {
+          await setGraphState(id, { ingested: true, lastSeq: dec.seq });
+        }
+      })
+    );
+  }
+
+  if (toRemove.length > 0) {
+    const removal = await deleteDecisionsFromGraph(
+      ingestState.connectionId,
+      toRemove.map((d) => d.id)
+    );
+    deletedCount = removal.deletedIds.length;
+    deleteFailedCount = removal.failedIds.length;
+
+    await Promise.all(
+      removal.deletedIds.map((id) => setGraphState(id, { ingested: false }))
+    );
+  }
 
   timer.done({
-    succeeded: result.succeededIds.length,
-    rejected: result.rejectedIds.length,
-    outcome: result.rejectedIds.length > 0 ? 'partial' : 'ok',
+    succeeded: succeededCount,
+    rejected: rejectedCount,
+    deleted: deletedCount,
+    deleteFailed: deleteFailedCount,
+    outcome: rejectedCount > 0 || deleteFailedCount > 0 ? 'partial' : 'ok',
   });
 }

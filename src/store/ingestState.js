@@ -123,3 +123,30 @@ export async function recordIngestResult({ succeededIds, rejectedIds, errorMessa
     totalIngested: current.totalIngested + succeededIds.length,
   });
 }
+
+/**
+ * Records the result of a batch `graph.deleteObjectsByExternalId` call.
+ * Failed deletions remain in `pendingIds` for the hourly reconciler.
+ *
+ * @param {{ deletedIds: string[], failedIds: string[], errorMessage?: string | null }} result
+ * @returns {Promise<IngestState>}
+ */
+export async function recordRemovalResult({ deletedIds, failedIds, errorMessage = null }) {
+  const current = await getIngestState();
+  const doneSet = new Set(deletedIds);
+  const remaining = current.pendingIds.filter((id) => !doneSet.has(id));
+  for (const fId of failedIds) {
+    if (!remaining.includes(fId)) remaining.push(fId);
+  }
+
+  return updateState({
+    status: current.connectionId
+      ? failedIds.length > 0 || errorMessage
+        ? 'error'
+        : 'connected'
+      : 'disconnected',
+    lastIngestAt: nowIso(),
+    lastError: errorMessage,
+    pendingIds: remaining.slice(0, 1000),
+  });
+}

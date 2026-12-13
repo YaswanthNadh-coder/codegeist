@@ -4,7 +4,7 @@
  */
 
 import { loadConfig } from '../../core/config.js';
-import { isProjectAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { getPage, getSpace } from '../../integrations/confluence.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { createOrMergeDecision } from '../../store/decisions.js';
@@ -101,7 +101,7 @@ export async function recordDecision(payload, context) {
     });
 
     const config = await loadConfig();
-    if (created && config.graphIngestion && isProjectAllowed(decision.scope.projectKey, config)) {
+    if (created && isGraphEligible(decision, config)) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 

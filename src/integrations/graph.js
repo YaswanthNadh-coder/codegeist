@@ -5,7 +5,7 @@
 
 import { graph } from '@forge/teamwork-graph';
 import { sanitizeDecisionForGraph } from '../core/sanitize.js';
-import { recordIngestResult } from '../store/ingestState.js';
+import { recordIngestResult, recordRemovalResult } from '../store/ingestState.js';
 import { logError, logEvent } from '../utils/logger.js';
 
 const BATCH_SIZE = 50;
@@ -185,4 +185,58 @@ export async function ingestDecisions(
   });
 
   return { succeededIds: allSucceeded, rejectedIds: allRejected, errors: allErrors };
+}
+
+/**
+ * Deletes decisions from Teamwork Graph in batches of up to 50 objects
+ * (within the 100 externalIds/request limit). Never throws.
+ *
+ * @param {string} connectionId
+ * @param {string[]} decisionIds
+ * @returns {Promise<{ deletedIds: string[], failedIds: string[] }>}
+ */
+export async function deleteDecisionsFromGraph(connectionId, decisionIds) {
+  if (!connectionId || !Array.isArray(decisionIds) || decisionIds.length === 0) {
+    return { deletedIds: [], failedIds: [] };
+  }
+
+  const uniqueIds = [...new Set(decisionIds.filter(Boolean))];
+  /** @type {string[]} */
+  const deletedIds = [];
+  /** @type {string[]} */
+  const failedIds = [];
+  /** @type {string | null} */
+  let lastError = null;
+
+  for (let i = 0; i < uniqueIds.length; i += BATCH_SIZE) {
+    const batch = uniqueIds.slice(i, i + BATCH_SIZE);
+    try {
+      const response = await graph.deleteObjectsByExternalId({
+        objectType: 'atlassian:document',
+        externalIds: batch.map(buildGraphObjectId),
+        connectionId,
+      });
+
+      if (response?.success) {
+        deletedIds.push(...batch);
+        logEvent('graph.delete.batch_ok', { count: batch.length, outcome: 'ok' });
+      } else {
+        failedIds.push(...batch);
+        lastError = response?.error || 'deleteObjectsByExternalId returned success=false';
+        logError('graph.delete.failed', lastError, { count: batch.length });
+      }
+    } catch (err) {
+      failedIds.push(...batch);
+      lastError = err instanceof Error ? err.message : String(err);
+      logError('graph.delete.exception', err, { count: batch.length });
+    }
+  }
+
+  await recordRemovalResult({
+    deletedIds,
+    failedIds,
+    errorMessage: lastError ? lastError.slice(0, 200) : null,
+  });
+
+  return { deletedIds, failedIds };
 }

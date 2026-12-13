@@ -6,6 +6,7 @@ import Resolver from '@forge/resolver';
 import { buildWorkBriefing } from '../../core/briefing.js';
 import { loadConfig } from '../../core/config.js';
 import { findConflicts } from '../../core/conflicts.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { filterViewableDecisions, isProjectAllowed } from '../../core/permissions.js';
 import { buildTokens, similarity } from '../../core/similarity.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
@@ -148,7 +149,7 @@ resolver.define('recordDecision', async ({ payload, context }) => {
     detection: 'manual',
   });
 
-  if (created && config.graphIngestion && isProjectAllowed(issue.projectKey, config)) {
+  if (created && isGraphEligible(decision, config)) {
     await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
   }
 
@@ -174,8 +175,11 @@ resolver.define('confirmConflict', async ({ payload, context }) => {
   });
 
   const config = await loadConfig();
-  if (updated && config.graphIngestion && isProjectAllowed(updated.scope?.projectKey, config)) {
-    await enqueueGraphIngest([updated.id], { operationType: 'NORMAL' });
+  if (updated && (isGraphEligible(updated, config) || updated.graph?.ingested === true)) {
+    await enqueueGraphIngest([updated.id], {
+      operationType: 'NORMAL',
+      force: updated.graph?.ingested === true,
+    });
   }
 
   return { updated };

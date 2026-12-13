@@ -4,7 +4,8 @@
  */
 
 import { loadConfig } from '../../core/config.js';
-import { canUserViewIssue, canUserViewPage, isProjectAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
+import { canUserViewIssue, canUserViewPage } from '../../core/permissions.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -72,9 +73,10 @@ export async function supersedeDecision(payload, context) {
     const updated = await markSuperseded({ decisionId: oldDec.id, newDecisionId: replacementId });
 
     const config = await loadConfig();
-    if (config.graphIngestion && isProjectAllowed(oldDec.scope?.projectKey, config)) {
+    if (isGraphEligible(updated || oldDec, config) || oldDec.graph?.ingested === true) {
       await enqueueGraphIngest([oldDec.id, replacementId].filter(Boolean), {
         operationType: 'NORMAL',
+        force: oldDec.graph?.ingested === true,
       });
     }
 

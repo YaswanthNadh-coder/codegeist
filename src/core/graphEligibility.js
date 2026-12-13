@@ -56,3 +56,18 @@ export function partitionForGraph(decisions, config) {
 
   return { toIngest, toRemove };
 }
+
+/**
+ * Returns IDs of decisions that are currently ingested in Teamwork Graph
+ * (`graph.ingested === true`) and are no longer eligible under `nextConfig`.
+ *
+ * @param {import('./config.js').PrecedentConfig} _prevConfig
+ * @param {import('./config.js').PrecedentConfig} nextConfig
+ * @param {Array<import('./decisionModel.js').Decision>} decisions
+ * @returns {string[]}
+ */
+export function computeRemovalsOnConfigChange(_prevConfig, nextConfig, decisions) {
+  return (decisions || [])
+    .filter((d) => d?.graph?.ingested === true && !isGraphEligible(d, nextConfig))
+    .map((d) => d.id);
+}
