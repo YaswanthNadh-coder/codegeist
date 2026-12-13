@@ -26,6 +26,8 @@ const STRONG_CUES = [
   { name: 'wont_do', re: /\bwon['’]t\s+(?:do|build|support|implement)\b/i, weight: 0.54 },
   { name: 'we_will_not', re: /\bwe(?:'ll| will)\s+not\s+(?:use|build|support|allow|migrate)\b/i, weight: 0.52 },
   { name: 'rejected', re: /\brejected\s*[:\-–]|\bwe\s+rejected\b/i, weight: 0.56 },
+  { name: 'will_go_with', re: /\bwe(?:'ll| will)\s+(?:go|proceed)\s+with\b/i, weight: 0.44 },
+  { name: 'agreed_prefix', re: /(?:^|\n)\s*agreed\s*[:\-–]/im, weight: 0.46 },
   { name: 'moving_forward_with', re: /\bmoving\s+forward\s+with\b/i, weight: 0.44 },
   { name: 'status_accepted', re: /(?:^|\n)\s*#{0,4}\s*status\s*\n+\s*(?:accepted|approved)\b/im, weight: 0.34 },
   { name: 'decision_heading', re: /(?:^|\n)\s*#{1,4}\s+decision\b/im, weight: 0.44 },
@@ -44,6 +46,57 @@ const NEGATIVE_CUES = [
   { name: 'hedging', re: /\b(?:maybe|perhaps|might\s+go\s+with|could\s+consider|not\s+sure\s+yet|still\s+pending|pending\s+review|tbd|to\s+be\s+decided)\b/i, penalty: 0.34 },
   { name: 'chatter', re: /^(?:lgtm|looks\s+good|\+1|thanks|thank\s+you|assigned\s+to|merged\s+pr|reproduced\s+(?:the\s+)?bug)\b/i, penalty: 0.4 },
 ];
+
+const CONVERSATIONAL_CUES = new Set([
+  'we_decided',
+  'agreed_to',
+  'agreed_prefix',
+  'going_with',
+  'lets_go_with',
+  'will_go_with',
+  'settled_on',
+  'opted_for',
+  'standardize_on',
+  'moving_forward_with',
+]);
+
+const STOP_CAPS = new Set([
+  'We', 'I', 'The', 'This', 'That', 'It', 'After', 'Before', 'Today', 'Yesterday', 'Tomorrow',
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'Agreed', 'Decision', 'OK', 'Ok',
+]);
+
+const HISTORICAL_RE =
+  /\b(?:old|previous|earlier|original)\s+(?:adr|decision|doc(?:ument)?|ticket|page)\s+(?:says|said|states|stated|mentions)\b|\b(?:is|was|are|were)\s+(?:now\s+)?(?:outdated|obsolete|superseded)\b|\b(?:being|is\s+being|under)\s+(?:reconsidered|revisited|review)\b|\bnot\s+(?:valid|true)\s+anymore\b/i;
+
+/**
+ * True if text names a concrete technical anchor (backticks, ticket key, camelCase,
+ * alphanumeric token, ACRONYM, or mid-sentence capitalized proper noun).
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+function hasConcreteAnchor(text) {
+  if (
+    /`[^`]+`|\b[A-Z][A-Z0-9]+-\d+\b|\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Za-z]+\d+[A-Za-z0-9]*\b|\b[A-Z]{2,}\b/.test(
+      text
+    )
+  ) {
+    return true;
+  }
+  for (const sentence of text.split(/(?<=[.!?\n])\s+/)) {
+    const words = sentence.trim().split(/\s+/).slice(1);
+    if (
+      words.some((raw) => {
+        const w = raw.replace(/[.,;:!?()]+$/g, '');
+        return /^[A-Z][A-Za-z0-9.+#-]{2,}$/.test(w) && !STOP_CAPS.has(w);
+      })
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const ACCEPTED_THRESHOLD = 0.7;
 const PROPOSED_THRESHOLD = 0.42;
@@ -91,16 +144,20 @@ export function scoreDecisionText(text, meta = {}) {
   }
 
   let strongHits = 0;
+  let hasStructuralStrongCue = false;
   for (const cue of STRONG_CUES) {
     if (cue.re.test(trimmed)) {
+      if (!CONVERSATIONAL_CUES.has(cue.name)) hasStructuralStrongCue = true;
       strongHits += 1;
       score += strongHits === 1 ? cue.weight : cue.weight * 0.45;
       cues.push(cue.name);
     }
   }
 
+  let structureHits = 0;
   for (const cue of STRUCTURE_CUES) {
     if (cue.re.test(trimmed)) {
+      structureHits += 1;
       score += cue.weight;
       cues.push(cue.name);
     }
@@ -129,6 +186,23 @@ export function scoreDecisionText(text, meta = {}) {
     if (trimmed.endsWith('?') && strongHits === 0) {
       score -= 0.3;
       cues.push('penalty:trailing_question');
+    }
+
+    if (strongHits > 0) {
+      const cueSentence =
+        splitSentences(trimmed).find((s) => STRONG_CUES.some((c) => c.re.test(s))) || '';
+      if (cueSentence.includes('?')) {
+        score -= 0.3;
+        cues.push('penalty:question_in_cue_sentence');
+      }
+      if (HISTORICAL_RE.test(trimmed)) {
+        score -= 0.45;
+        cues.push('penalty:historical_reference');
+      }
+      if (!hasStructuralStrongCue && structureHits === 0 && !hasConcreteAnchor(trimmed)) {
+        score = Math.min(score, PROPOSED_THRESHOLD - 0.05);
+        cues.push('cap:no_corroboration');
+      }
     }
   }
 
@@ -184,7 +258,7 @@ export function extractDecision(text, meta = {}) {
     cleaned;
 
   const rawTitle = cleanTitleLead(
-    meta.titleHint && meta.isAdrPage ? meta.titleHint : decisionSentence
+    meta.titleHint && meta.isAdrPage ? meta.titleHint : trimTitleSentence(decisionSentence)
   );
   const title = truncate(collapseWhitespace(rawTitle), 120);
 
@@ -209,6 +283,26 @@ export function extractDecision(text, meta = {}) {
 }
 
 /**
+ * Drops any clause before a conversational cue ("After discussion we decided to ...") and any
+ * trailing rationale clause ("... because ...") so the title stays short and imperative.
+ *
+ * @param {string} sentence
+ * @returns {string}
+ */
+function trimTitleSentence(sentence) {
+  let out = sentence;
+  for (const cue of STRONG_CUES) {
+    if (!CONVERSATIONAL_CUES.has(cue.name)) continue;
+    const m = cue.re.exec(out);
+    if (m && m.index > 0) {
+      out = out.slice(m.index);
+      break;
+    }
+  }
+  return out.replace(/\s*(?:,|;|—|-)?\s*\b(?:because|since|due\s+to|so\s+that)\b.*$/i, '');
+}
+
+/**
  * Strips leading cue prefixes like "Decision:" or "We decided to" to produce a concise title.
  *
  * @param {string} raw
@@ -219,6 +313,8 @@ function cleanTitleLead(raw) {
     .replace(/^#{1,4}\s*/g, '')
     .replace(/^(?:decision|resolution|outcome|final\s+choice|chosen\s+approach|approved|rejected)\s*[:\-–]\s*/i, '')
     .replace(/^we(?:'ve| have)?\s+decided\s+(?:to\s+|that\s+|on\s+)?/i, '')
+    .replace(/^agreed\s*[:\-–]\s*/i, '')
+    .replace(/^we(?:'ll| will)\s+(?:go|proceed)\s+with\s+/i, 'Use ')
     .replace(/^(?:we\s+)?agreed\s+(?:to\s+|on\s+)/i, '')
     .replace(/^(?:let(?:'s| us)\s+)?go(?:ing)?\s+with\s+/i, 'Use ')
     .replace(/^(?:we\s+)?settled\s+on\s+/i, 'Use ')
