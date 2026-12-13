@@ -49,7 +49,17 @@ export async function supersedeDecision(payload, context) {
     }
 
     let replacementId = newDecisionId;
-    if (!replacementId && newTitle) {
+    if (replacementId) {
+      if (replacementId === oldDec.id) {
+        timer.done({ outcome: 'invalid_self_supersede' });
+        return { error: 'A decision cannot supersede itself.' };
+      }
+      const existingReplacement = await getDecision(replacementId);
+      if (!existingReplacement) {
+        timer.done({ outcome: 'replacement_not_found' });
+        return { error: `Replacement decision ${replacementId} not found.` };
+      }
+    } else if (newTitle) {
       const { decision: created } = await createOrMergeDecision({
         title: newTitle,
         summary: reason || `Supersedes "${oldDec.title}"`,

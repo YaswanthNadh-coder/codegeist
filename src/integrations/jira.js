@@ -181,6 +181,52 @@ export async function listProjects({ asUser = true } = {}) {
   }));
 }
 
+const userDisplayNameCache = new Map();
+
+/**
+ * Resolves Atlassian `accountId`s to human-readable `displayName`s via
+ * `GET /rest/api/3/user/bulk`, cached per invocation and chunked at <=50 IDs.
+ * Degrades gracefully on permission errors or transient failures.
+ *
+ * @param {string[]} accountIds
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function getUserDisplayNames(accountIds) {
+  const result = new Map();
+  const unique = [...new Set((accountIds || []).map((id) => String(id || '').trim()).filter(Boolean))];
+  const toFetch = [];
+
+  for (const id of unique) {
+    if (userDisplayNameCache.has(id)) {
+      result.set(id, userDisplayNameCache.get(id));
+    } else {
+      toFetch.push(id);
+    }
+  }
+
+  for (let i = 0; i < toFetch.length; i += 50) {
+    const chunk = toFetch.slice(i, i + 50);
+    const params = new URLSearchParams();
+    for (const id of chunk) params.append('accountId', id);
+    params.set('maxResults', String(chunk.length));
+
+    try {
+      const res = await api.asUser().requestJira(route`/rest/api/3/user/bulk?${params}`);
+      const data = await handleResponse(res, { allowMissing: true, context: 'getUserDisplayNames' });
+      for (const user of data?.values || []) {
+        if (user?.accountId && user?.displayName) {
+          userDisplayNameCache.set(user.accountId, user.displayName);
+          result.set(user.accountId, user.displayName);
+        }
+      }
+    } catch {
+      // Non-fatal: callers fall back to "Unknown user"
+    }
+  }
+
+  return result;
+}
+
 /**
  * Extracts normalized issue metadata from a Jira REST v3 issue payload.
  *

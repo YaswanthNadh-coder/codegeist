@@ -6,7 +6,14 @@ import { adfToText } from '../utils/adf.js';
 import { logWarn } from '../utils/logger.js';
 import { truncate } from '../utils/text.js';
 import { isWithinDays, nowIso, toEpochMs } from '../utils/time.js';
-import { getIssue, getIssueComments, getSiteBaseUrl, normalizeJiraIssue, searchJql } from '../integrations/jira.js';
+import {
+  getIssue,
+  getIssueComments,
+  getSiteBaseUrl,
+  getUserDisplayNames,
+  normalizeJiraIssue,
+  searchJql,
+} from '../integrations/jira.js';
 import { listDecisionsByIssue, listDecisionsByProject } from '../store/decisions.js';
 import { listDismissalsForIssue } from '../store/dismissals.js';
 import { ACTIVE_STATUSES } from './decisionModel.js';
@@ -140,18 +147,22 @@ export function rankWhoToAsk({ decisions = [], comments = [], relatedIssues = []
   const upsert = (accountId, displayName, reason, lastActive, weight) => {
     if (!accountId) return;
     const prev = people.get(accountId);
+    const cleanName =
+      typeof displayName === 'string' && displayName.trim() && displayName.trim() !== accountId
+        ? displayName.trim()
+        : '';
     if (!prev) {
       people.set(accountId, {
         accountId,
-        displayName: displayName || accountId,
+        displayName: cleanName || 'Unknown user',
         reason,
         lastActive: lastActive || '',
         weight,
       });
     } else {
       prev.weight += weight;
-      if (displayName && prev.displayName === prev.accountId) {
-        prev.displayName = displayName;
+      if (cleanName && prev.displayName === 'Unknown user') {
+        prev.displayName = cleanName;
       }
       if (toEpochMs(lastActive) > toEpochMs(prev.lastActive)) {
         prev.lastActive = lastActive;
@@ -161,7 +172,7 @@ export function rankWhoToAsk({ decisions = [], comments = [], relatedIssues = []
 
   for (const d of decisions) {
     for (const accId of d.decidedBy || []) {
-      upsert(accId, accId, `Decided "${truncate(d.title, 45)}"`, d.decidedAt, 3);
+      upsert(accId, '', `Decided "${truncate(d.title, 45)}"`, d.decidedAt, 3);
     }
   }
 
@@ -193,6 +204,38 @@ export function rankWhoToAsk({ decisions = [], comments = [], relatedIssues = []
     .map(({ weight: _w, ...rest }) => rest);
 
   return ranked;
+}
+
+/**
+ * Resolves human-readable display names for any ranked contributors still labeled `"Unknown user"`.
+ * Never outputs a raw `accountId` as `displayName`.
+ *
+ * @param {Array<{ accountId: string, displayName: string, reason: string, lastActive: string }>} people
+ */
+export async function enrichWhoToAskDisplayNames(people) {
+  const unresolvedIds = (people || [])
+    .filter((p) => p?.accountId && (!p.displayName || p.displayName === 'Unknown user' || p.displayName === p.accountId))
+    .map((p) => p.accountId);
+
+  if (unresolvedIds.length === 0 || typeof getUserDisplayNames !== 'function') {
+    return people;
+  }
+
+  try {
+    const names = await getUserDisplayNames(unresolvedIds);
+    return people.map((p) => {
+      const resolved = names?.get(p.accountId);
+      const safeName =
+        resolved && resolved !== p.accountId
+          ? resolved
+          : p.displayName && p.displayName !== p.accountId
+            ? p.displayName
+            : 'Unknown user';
+      return { ...p, displayName: safeName };
+    });
+  } catch {
+    return people;
+  }
 }
 
 /**
@@ -289,12 +332,13 @@ export async function buildWorkBriefing(issueKey, { limit = DEFAULT_LIST_LIMIT }
 
   const combinedPriorAttempts = [...linkedReverts, ...priorAttempts].slice(0, limit);
   const { openQuestions, openQuestionsTruncated } = extractOpenQuestions(comments, { limit });
-  const whoToAsk = rankWhoToAsk({
+  const rankedWho = rankWhoToAsk({
     decisions: viewableDecisions,
     comments,
     relatedIssues,
     limit,
   });
+  const whoToAsk = await enrichWhoToAskDisplayNames(rankedWho);
 
   return {
     issue: {

@@ -116,6 +116,7 @@ modules:
         issueKey:
           title: Issue key
           type: string
+          required: true
           description: Jira issue key such as PAY-123
 
     - key: search-decisions
@@ -127,6 +128,7 @@ modules:
         query:
           title: Search query
           type: string
+          required: true
           description: Keywords or topic to search for (e.g. postgres, auth0, caching)
         projectKey:
           title: Project key
@@ -145,16 +147,16 @@ modules:
       name: Check decision conflicts
       function: checkDecisionConflicts
       actionVerb: GET
-      description: Checks whether a Jira issue or proposed text may conflict with active recorded decisions.
+      description: Checks whether a Jira issue or proposed text may conflict with active recorded decisions. Provide issueKey or text.
       inputs:
         issueKey:
           title: Issue key
           type: string
-          description: Existing Jira issue key to check (e.g. PAY-41)
+          description: Existing Jira issue key to check (e.g. PAY-41). Provide issueKey or text.
         text:
           title: Proposed text
           type: string
-          description: Alternative or additional text describing proposed work
+          description: Alternative or additional text describing proposed work. Provide issueKey or text.
         projectKey:
           title: Project key
           type: string
@@ -211,10 +213,12 @@ modules:
         title:
           title: Decision title
           type: string
+          required: true
           description: Concise imperative title (max 120 chars), e.g. Use Postgres, not DynamoDB
         summary:
           title: Summary
           type: string
+          required: true
           description: Short summary of what was decided (max 500 chars)
         rationale:
           title: Rationale
@@ -250,6 +254,7 @@ modules:
         decisionId:
           title: Decision ID
           type: string
+          required: true
           description: ID of the older decision being superseded
         newDecisionId:
           title: New decision ID

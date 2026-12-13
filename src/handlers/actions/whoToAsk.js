@@ -3,7 +3,7 @@
  * Recommends knowledgeable people based on decision authors, issue activity, and component history.
  */
 
-import { rankWhoToAsk } from '../../core/briefing.js';
+import { enrichWhoToAskDisplayNames, rankWhoToAsk } from '../../core/briefing.js';
 import { filterViewableDecisions } from '../../core/permissions.js';
 import { getIssue, getIssueComments, normalizeJiraIssue, searchJql } from '../../integrations/jira.js';
 import { listDecisionsByProject, searchDecisions } from '../../store/decisions.js';
@@ -63,12 +63,13 @@ export async function whoToAsk(payload) {
       });
     }
 
-    const people = rankWhoToAsk({
+    const ranked = rankWhoToAsk({
       decisions: viewableDecisions,
       comments,
       relatedIssues,
       limit: 5,
     });
+    const people = await enrichWhoToAskDisplayNames(ranked);
 
     timer.done({ count: people.length, outcome: 'ok' });
     return { whoToAsk: people };
