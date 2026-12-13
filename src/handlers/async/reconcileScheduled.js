@@ -4,7 +4,7 @@
  */
 
 import { loadConfig } from '../../core/config.js';
-import { isProjectAllowed, isSpaceAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { listAllDecisions, updateDecision } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
@@ -39,13 +39,8 @@ export async function reconcileScheduled() {
       continue;
     }
 
-    const allowed =
-      (d.scope?.projectKey && isProjectAllowed(d.scope.projectKey, config)) ||
-      (d.source?.spaceKey && isSpaceAllowed(d.source.spaceKey, config));
-
     if (
-      allowed &&
-      config.graphIngestion &&
+      isGraphEligible(d, config) &&
       (!d.graph?.ingested || (d.graph?.lastSeq || 0) < d.seq)
     ) {
       needsIngest.add(d.id);

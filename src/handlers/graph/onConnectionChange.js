@@ -3,7 +3,7 @@
  */
 
 import { loadConfig } from '../../core/config.js';
-import { isProjectAllowed, isSpaceAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { listAllDecisions } from '../../store/decisions.js';
 import { clearConnection, setConnectionId } from '../../store/ingestState.js';
 import { createTimer, logEvent } from '../../utils/logger.js';
@@ -31,14 +31,10 @@ export async function onConnectionChange(request) {
         listAllDecisions({ maxItems: 500 }),
       ]);
       const allowListedIds = decisions
-        .filter(
-          (d) =>
-            (d.scope?.projectKey && isProjectAllowed(d.scope.projectKey, config)) ||
-            (d.source?.spaceKey && isSpaceAllowed(d.source.spaceKey, config))
-        )
+        .filter((d) => isGraphEligible(d, config))
         .map((d) => d.id);
 
-      if (allowListedIds.length > 0 && config.graphIngestion) {
+      if (allowListedIds.length > 0) {
         await enqueueGraphIngest(allowListedIds, { operationType: 'BACKFILL' });
       }
       logEvent('graph.connection_created', {

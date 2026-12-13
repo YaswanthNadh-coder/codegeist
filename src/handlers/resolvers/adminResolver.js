@@ -4,7 +4,7 @@
 
 import Resolver from '@forge/resolver';
 import { loadConfig, saveConfig } from '../../core/config.js';
-import { isProjectAllowed, isSpaceAllowed } from '../../core/permissions.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
 import { listAllDecisions } from '../../store/decisions.js';
@@ -26,14 +26,17 @@ resolver.define('getAdminState', async () => {
 
   /** @type {Record<string, number>} */
   const decisionCounts = { accepted: 0, proposed: 0, superseded: 0, reversed: 0, dismissed: 0 };
+  let eligibleDecisions = 0;
   for (const d of allDecisions) {
     decisionCounts[d.status] = (decisionCounts[d.status] || 0) + 1;
+    if (isGraphEligible(d, config)) eligibleDecisions += 1;
   }
 
   timer.done({
     projectsCount: projects.length,
     spacesCount: spaces.length,
     totalDecisions: allDecisions.length,
+    eligibleDecisions,
     outcome: 'ok',
   });
 
@@ -44,6 +47,7 @@ resolver.define('getAdminState', async () => {
     spaces,
     decisionCounts,
     totalDecisions: allDecisions.length,
+    eligibleDecisions,
   };
 });
 
@@ -69,11 +73,7 @@ resolver.define('runBackfill', async () => {
   ]);
 
   const eligibleIds = allDecisions
-    .filter(
-      (d) =>
-        (d.scope?.projectKey && isProjectAllowed(d.scope.projectKey, config)) ||
-        (d.source?.spaceKey && isSpaceAllowed(d.source.spaceKey, config))
-    )
+    .filter((d) => isGraphEligible(d, config))
     .map((d) => d.id);
 
   if (!ingestState.connectionId) {

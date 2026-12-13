@@ -5,6 +5,7 @@
 import { InvocationError, InvocationErrorCode } from '@forge/events';
 import { loadConfig } from '../../core/config.js';
 import { extractDecision } from '../../core/detect.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isSpaceAllowed } from '../../core/permissions.js';
 import { getFooterComment, getPage, getSpace } from '../../integrations/confluence.js';
 import { getSiteBaseUrl } from '../../integrations/jira.js';
@@ -89,7 +90,7 @@ export async function confluenceCommentCreated(event) {
       detection: 'heuristic',
     });
 
-    if (created && config.graphIngestion) {
+    if (created && isGraphEligible(decision, config)) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 

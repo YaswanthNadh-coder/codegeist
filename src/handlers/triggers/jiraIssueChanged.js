@@ -7,6 +7,7 @@ import { InvocationError, InvocationErrorCode } from '@forge/events';
 import { loadConfig } from '../../core/config.js';
 import { findConflicts } from '../../core/conflicts.js';
 import { extractDecision } from '../../core/detect.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isProjectAllowed } from '../../core/permissions.js';
 import { addIssueComment, getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { createOrMergeDecision, listDecisionsByProject } from '../../store/decisions.js';
@@ -96,7 +97,7 @@ export async function jiraIssueChanged(event) {
           confidence: extracted.confidence,
           detection: 'heuristic',
         });
-        if (created && config.graphIngestion) {
+        if (created && isGraphEligible(decision, config)) {
           await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
         }
       }

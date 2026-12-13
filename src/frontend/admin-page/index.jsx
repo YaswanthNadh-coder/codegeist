@@ -50,6 +50,7 @@ function AdminPageApp() {
   const [ingestState, setIngestState] = useState(null);
   const [decisionCounts, setDecisionCounts] = useState({});
   const [totalDecisions, setTotalDecisions] = useState(0);
+  const [eligibleDecisions, setEligibleDecisions] = useState(0);
 
   const loadAdmin = useCallback(async () => {
     setLoading(true);
@@ -84,6 +85,7 @@ function AdminPageApp() {
       setIngestState(res?.ingestState || null);
       setDecisionCounts(res?.decisionCounts || {});
       setTotalDecisions(res?.totalDecisions || 0);
+      setEligibleDecisions(res?.eligibleDecisions || 0);
     } catch (err) {
       setNotice({
         appearance: 'error',
@@ -247,6 +249,8 @@ function AdminPageApp() {
           <Inline space="space.150" alignBlock="center">
             <Text>Total Decisions</Text>
             <Badge appearance="primary">{totalDecisions}</Badge>
+            <Text>Eligible for Graph</Text>
+            <Badge appearance="added">{eligibleDecisions}</Badge>
             <Text>Accepted</Text>
             <Badge appearance="added">{decisionCounts.accepted || 0}</Badge>
             <Text>Proposed</Text>

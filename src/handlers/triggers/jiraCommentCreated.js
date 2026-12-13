@@ -6,6 +6,7 @@
 import { InvocationError, InvocationErrorCode } from '@forge/events';
 import { loadConfig } from '../../core/config.js';
 import { extractDecision } from '../../core/detect.js';
+import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isProjectAllowed } from '../../core/permissions.js';
 import { getIssue, getIssueComment, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { createOrMergeDecision } from '../../store/decisions.js';
@@ -101,7 +102,7 @@ export async function jiraCommentCreated(event) {
       detection: 'heuristic',
     });
 
-    if (created && config.graphIngestion) {
+    if (created && isGraphEligible(decision, config)) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 

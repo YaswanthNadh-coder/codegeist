@@ -3,7 +3,7 @@
  */
 
 import { loadConfig } from '../../core/config.js';
-import { isProjectAllowed, isSpaceAllowed } from '../../core/permissions.js';
+import { partitionForGraph } from '../../core/graphEligibility.js';
 import { ingestDecisions } from '../../integrations/graph.js';
 import { getSiteBaseUrl } from '../../integrations/jira.js';
 import { getDecision, setGraphState } from '../../store/decisions.js';
@@ -38,15 +38,10 @@ export async function graphIngestConsumer(event) {
   }
 
   const loaded = await Promise.all(decisionIds.map((id) => getDecision(id)));
-  const allowFiltered = loaded.filter((d) => {
-    if (!d) return false;
-    if (d.scope?.projectKey && isProjectAllowed(d.scope.projectKey, config)) return true;
-    if (d.source?.spaceKey && isSpaceAllowed(d.source.spaceKey, config)) return true;
-    return false;
-  });
+  const { toIngest: allowFiltered } = partitionForGraph(loaded.filter(Boolean), config);
 
   if (allowFiltered.length === 0) {
-    timer.done({ outcome: 'no_allowlisted_decisions' });
+    timer.done({ outcome: 'no_eligible_decisions' });
     return;
   }
 
