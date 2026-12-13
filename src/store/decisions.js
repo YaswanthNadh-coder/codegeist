@@ -181,6 +181,22 @@ export async function updateDecision(id, patch) {
 }
 
 /**
+ * Records graph bookkeeping (ingested flag / last ingested seq) WITHOUT bumping `seq` or `updatedAt`,
+ * so ingestion never makes a decision look "changed" again.
+ *
+ * @param {string} id
+ * @param {{ ingested: boolean, lastSeq?: number }} graphState
+ * @returns {Promise<Decision | null>}
+ */
+export async function setGraphState(id, graphState) {
+  const current = await getDecision(id);
+  if (!current) return null;
+  const next = { ...current, graph: { ...current.graph, ...graphState } };
+  await kvs.set(`${DEC_PREFIX}${id}`, next);
+  return next;
+}
+
+/**
  * Lists all decisions for a given Jira project key, sorted newest first.
  *
  * @param {string} projectKey

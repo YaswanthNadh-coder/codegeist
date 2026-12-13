@@ -6,7 +6,7 @@ import { loadConfig } from '../../core/config.js';
 import { isProjectAllowed, isSpaceAllowed } from '../../core/permissions.js';
 import { ingestDecisions } from '../../integrations/graph.js';
 import { getSiteBaseUrl } from '../../integrations/jira.js';
-import { getDecision, updateDecision } from '../../store/decisions.js';
+import { getDecision, setGraphState } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer, logWarn } from '../../utils/logger.js';
 
@@ -60,9 +60,7 @@ export async function graphIngestConsumer(event) {
     result.succeededIds.map(async (id) => {
       const dec = allowFiltered.find((d) => d.id === id);
       if (dec) {
-        await updateDecision(id, {
-          graph: { ingested: true, lastSeq: dec.seq },
-        });
+        await setGraphState(id, { ingested: true, lastSeq: dec.seq });
       }
     })
   );
