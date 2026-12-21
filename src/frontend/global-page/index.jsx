@@ -39,6 +39,7 @@ import { DecisionDetailModal } from '../components/DecisionDetailModal.jsx';
 import { DecisionForm } from '../components/DecisionForm.jsx';
 import { DetectionTester } from '../components/DetectionTester.jsx';
 import { HealthPanel } from '../components/HealthPanel.jsx';
+import { ReviewQueuePanel } from '../components/ReviewQueuePanel.jsx';
 import { StatusLozenge } from '../components/StatusLozenge.jsx';
 
 const ROWS_PER_PAGE = 15;
@@ -196,6 +197,12 @@ function DecisionLedgerApp() {
   const [reason, setReason] = useState('');
   const [modalError, setModalError] = useState('');
 
+  const [acceptTarget, setAcceptTarget] = useState(null);
+  const [acceptTitle, setAcceptTitle] = useState('');
+  const [acceptSummary, setAcceptSummary] = useState('');
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+
   const loadDecisions = useCallback(
     async ({ isRefresh = false } = {}) => {
       if (isRefresh) {
@@ -336,16 +343,21 @@ function DecisionLedgerApp() {
     setModalError('');
   };
 
-  const handleAccept = async (decisionId) => {
+  const handleAccept = async (decisionId, edits = null) => {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await invoke('acceptDecision', { decisionId });
+      const res = await invoke('acceptDecision', {
+        decisionId,
+        ...(edits?.title ? { title: edits.title } : {}),
+        ...(edits?.summary ? { summary: edits.summary } : {}),
+      });
       if (res?.error) {
         setNotice({ appearance: 'error', text: res.error });
         return;
       }
       setDetailTarget(null);
+      setAcceptTarget(null);
       setNotice({
         appearance: 'success',
         text: 'Decision accepted. It will sync to Teamwork Graph if connected and allow-listed.',
@@ -362,16 +374,21 @@ function DecisionLedgerApp() {
     }
   };
 
-  const handleDismiss = async (decisionId) => {
+  const handleDismiss = async (decisionId, dismissReason = '') => {
     setBusy(true);
     setNotice(null);
     try {
-      const res = await invoke('dismissDecision', { decisionId });
+      const res = await invoke('dismissDecision', {
+        decisionId,
+        ...(dismissReason ? { reason: dismissReason } : {}),
+      });
       if (res?.error) {
         setNotice({ appearance: 'error', text: res.error });
         return;
       }
       setDetailTarget(null);
+      setRejectTarget(null);
+      setRejectReason('');
       setNotice({ appearance: 'success', text: 'Decision dismissed.' });
       await loadDecisions({ isRefresh: true });
       if (health) loadHealth();
@@ -379,6 +396,31 @@ function DecisionLedgerApp() {
       setNotice({
         appearance: 'error',
         text: err instanceof Error ? err.message : 'Failed to dismiss decision.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkReview = async (decisionIds, action) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('bulkReviewDecisions', { decisionIds, action });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({
+        appearance: res.deniedIds?.length ? 'warning' : 'success',
+        text: `Bulk ${action}: ${res.updatedIds?.length || 0} updated${res.deniedIds?.length ? `, ${res.deniedIds.length} denied` : ''}${res.truncated ? ' (capped at 25)' : ''}.`,
+      });
+      await loadDecisions({ isRefresh: true });
+      if (health) loadHealth();
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Bulk review failed.',
       });
     } finally {
       setBusy(false);
@@ -923,97 +965,21 @@ function DecisionLedgerApp() {
 
         <TabPanel>
           <Box paddingBlockStart="space.200">
-            {allProposed.length > 0 ? (
-              <Box xcss={tableContainer}>
-                <Box xcss={tableHeaderRow}>
-                  <Inline space="space.150" alignBlock="center">
-                    <Box xcss={colDecision}>
-                      <Text size="small" weight="semibold" color="color.text.subtle">
-                        Proposed decision
-                      </Text>
-                    </Box>
-                    <Box xcss={colStatus}>
-                      <Text size="small" weight="semibold" color="color.text.subtle">
-                        Confidence
-                      </Text>
-                    </Box>
-                    <Box xcss={colSource}>
-                      <Text size="small" weight="semibold" color="color.text.subtle">
-                        Source
-                      </Text>
-                    </Box>
-                    <Box xcss={colActions}>
-                      <Text size="small" weight="semibold" color="color.text.subtle" align="end">
-                        Review
-                      </Text>
-                    </Box>
-                  </Inline>
-                </Box>
-
-                {allProposed.map((d, idx) => (
-                  <Box key={d.id} xcss={idx === 0 ? tableBodyRow : tableBodyRowBordered}>
-                    <Inline space="space.150" alignBlock="center">
-                      <Box xcss={colDecision}>
-                        <Stack space="space.025">
-                          <Text weight="semibold">{d.title}</Text>
-                          <Text size="small" color="color.text.subtle" maxLines={2}>
-                            {d.summary}
-                          </Text>
-                        </Stack>
-                      </Box>
-                      <Box xcss={colStatus}>
-                        <Badge>{Math.round((d.confidence ?? 0) * 100)}%</Badge>
-                      </Box>
-                      <Box xcss={colSource}>
-                        {d.source?.url ? (
-                          <Link href={d.source.url} openNewTab>
-                            {formatSourceLabel(d.source)}
-                          </Link>
-                        ) : (
-                          <Text size="small" color="color.text.subtle">
-                            {formatSourceLabel(d.source)}
-                          </Text>
-                        )}
-                      </Box>
-                      <Box xcss={colActions}>
-                        <Inline space="space.050" alignInline="end" alignBlock="center">
-                          <Button
-                            appearance="subtle"
-                            spacing="compact"
-                            onClick={() => setDetailTarget(d)}
-                          >
-                            Details
-                          </Button>
-                          <Button
-                            appearance="primary"
-                            spacing="compact"
-                            isDisabled={busy}
-                            onClick={() => handleAccept(d.id)}
-                          >
-                            Accept
-                          </Button>
-                          <Button
-                            appearance="subtle"
-                            spacing="compact"
-                            isDisabled={busy}
-                            onClick={() => handleDismiss(d.id)}
-                          >
-                            Reject
-                          </Button>
-                        </Inline>
-                      </Box>
-                    </Inline>
-                  </Box>
-                ))}
-              </Box>
-            ) : (
-              <Box xcss={stateBox}>
-                <EmptyState
-                  header="Review queue is empty"
-                  description="All detected proposals have been reviewed. Only accepted decisions sync to Teamwork Graph."
-                />
-              </Box>
-            )}
+            <ReviewQueuePanel
+              items={allProposed}
+              busy={busy}
+              onDetails={(d) => setDetailTarget(d)}
+              onEditAccept={(d) => {
+                setAcceptTarget(d);
+                setAcceptTitle(d.title || '');
+                setAcceptSummary(d.summary || '');
+              }}
+              onReject={(d) => {
+                setRejectTarget(d);
+                setRejectReason('');
+              }}
+              onBulk={handleBulkReview}
+            />
           </Box>
         </TabPanel>
 
@@ -1070,6 +1036,92 @@ function DecisionLedgerApp() {
         onSupersede={openSupersedeModal}
         onDismiss={handleDismiss}
       />
+
+      <ModalTransition>
+        {acceptTarget ? (
+          <Modal onClose={() => !busy && setAcceptTarget(null)}>
+            <ModalHeader>
+              <ModalTitle>Review &amp; accept decision</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Stack space="space.150">
+                <Stack space="space.050">
+                  <Label labelFor="acc-title">Decision title</Label>
+                  <Textfield
+                    id="acc-title"
+                    value={acceptTitle}
+                    maxLength={120}
+                    onChange={(e) => setAcceptTitle(e?.target?.value ?? e ?? '')}
+                  />
+                </Stack>
+                <Stack space="space.050">
+                  <Label labelFor="acc-summary">Summary</Label>
+                  <TextArea
+                    id="acc-summary"
+                    value={acceptSummary}
+                    onChange={(e) => setAcceptSummary(e?.target?.value ?? e ?? '')}
+                  />
+                </Stack>
+              </Stack>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" onClick={() => setAcceptTarget(null)} isDisabled={busy}>
+                Cancel
+              </Button>
+              <Button
+                appearance="primary"
+                isDisabled={busy || !acceptTitle.trim() || !acceptSummary.trim()}
+                onClick={() =>
+                  handleAccept(acceptTarget.id, {
+                    title: acceptTitle.trim(),
+                    summary: acceptSummary.trim(),
+                  })
+                }
+              >
+                {busy ? 'Saving…' : 'Accept decision'}
+              </Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+
+      <ModalTransition>
+        {rejectTarget ? (
+          <Modal onClose={() => !busy && setRejectTarget(null)}>
+            <ModalHeader>
+              <ModalTitle>Reject proposed decision</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Stack space="space.150">
+                <Text size="small" color="color.text.subtle">
+                  Rejecting: <Text as="strong">{rejectTarget.title}</Text>
+                </Text>
+                <Stack space="space.050">
+                  <Label labelFor="rej-reason">Reason (optional)</Label>
+                  <TextArea
+                    id="rej-reason"
+                    value={rejectReason}
+                    placeholder="e.g. Exploratory discussion, not a final decision"
+                    onChange={(e) => setRejectReason(e?.target?.value ?? e ?? '')}
+                  />
+                </Stack>
+              </Stack>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" onClick={() => setRejectTarget(null)} isDisabled={busy}>
+                Cancel
+              </Button>
+              <Button
+                appearance="warning"
+                isDisabled={busy}
+                onClick={() => handleDismiss(rejectTarget.id, rejectReason.trim())}
+              >
+                {busy ? 'Rejecting…' : 'Confirm reject'}
+              </Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
 
       <ModalTransition>
         {supersedeTarget ? (

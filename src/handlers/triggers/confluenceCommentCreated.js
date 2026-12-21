@@ -96,6 +96,8 @@ export async function confluenceCommentCreated(event) {
       relatedIssueKeys: extracted.relatedIssueKeys,
       confidence: extracted.confidence,
       detection: 'heuristic',
+      cues: extracted.cues,
+      snippet: comment.text,
     });
 
     if (created && isGraphEligible(decision, config)) {

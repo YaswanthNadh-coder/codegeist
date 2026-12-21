@@ -133,7 +133,16 @@ export const globalPageResolver = makeResolver({
       return { error: 'You do not have permission to accept this decision.' };
     }
 
-    const updated = await updateDecision(decisionId, { status: 'accepted' });
+    /** @type {Record<string, any>} */
+    const patch = { status: 'accepted' };
+    if (typeof payload?.title === 'string' && payload.title.trim()) {
+      patch.title = payload.title.trim();
+    }
+    if (typeof payload?.summary === 'string' && payload.summary.trim()) {
+      patch.summary = payload.summary.trim();
+    }
+
+    const updated = await updateDecision(decisionId, patch);
     if (!updated) {
       return { error: 'Decision not found.' };
     }
@@ -267,6 +276,7 @@ export const globalPageResolver = makeResolver({
 
   dismissDecision: async ({ payload }) => {
     const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+    const reason = typeof payload?.reason === 'string' ? payload.reason.trim() : '';
     if (!decisionId) {
       return { error: 'decisionId is required.' };
     }
@@ -279,7 +289,11 @@ export const globalPageResolver = makeResolver({
       return { error: 'You do not have permission to dismiss this decision.' };
     }
 
-    const updated = await updateDecision(decisionId, { status: 'dismissed' });
+    /** @type {Record<string, any>} */
+    const patch = { status: 'dismissed' };
+    if (reason) patch.dismissReason = reason;
+
+    const updated = await updateDecision(decisionId, patch);
     if (!updated) {
       return { error: 'Decision not found.' };
     }
@@ -300,6 +314,63 @@ export const globalPageResolver = makeResolver({
     });
 
     return { updated };
+  },
+
+  bulkReviewDecisions: async ({ payload }) => {
+    const action = payload?.action === 'accept' ? 'accept' : payload?.action === 'dismiss' ? 'dismiss' : '';
+    const rawIds = Array.isArray(payload?.decisionIds) ? payload.decisionIds : [];
+    const uniqueIds = [...new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))];
+    const reason = typeof payload?.reason === 'string' ? payload.reason.trim() : '';
+
+    if (!action || uniqueIds.length === 0) {
+      return { error: 'Provide decisionIds and action (accept or dismiss).' };
+    }
+
+    const truncated = uniqueIds.length > 25;
+    const batch = uniqueIds.slice(0, 25);
+    const config = await loadConfig();
+    const caches = { issueChecks: new Map(), pageChecks: new Map() };
+    const updatedIds = [];
+    const deniedIds = [];
+    const missingIds = [];
+    const graphSyncIds = [];
+
+    for (const id of batch) {
+      const existing = await getDecision(id);
+      if (!existing) {
+        missingIds.push(id);
+        continue;
+      }
+      if (!(await canUserViewDecision(existing, caches))) {
+        deniedIds.push(id);
+        continue;
+      }
+
+      const patch =
+        action === 'accept'
+          ? { status: 'accepted' }
+          : { status: 'dismissed', ...(reason ? { dismissReason: reason } : {}) };
+      const updated = await updateDecision(id, patch);
+      if (updated) {
+        updatedIds.push(updated.id);
+        if (isGraphEligible(updated, config) || updated.graph?.ingested === true) {
+          graphSyncIds.push(updated.id);
+        }
+      }
+    }
+
+    if (graphSyncIds.length > 0) {
+      await enqueueGraphIngest(graphSyncIds, { operationType: 'NORMAL', force: true });
+    }
+
+    await recordActivity({
+      type: `bulk_${action}`,
+      outcome: action === 'accept' ? 'accepted' : 'dismissed',
+      source: 'review_queue',
+      note: `${updatedIds.length} updated, ${deniedIds.length} denied${truncated ? ' (capped at 25)' : ''}`,
+    });
+
+    return { updatedIds, deniedIds, missingIds, truncated };
   },
 
   getLedgerHealth: async () => {

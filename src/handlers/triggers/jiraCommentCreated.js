@@ -116,6 +116,8 @@ export async function jiraCommentCreated(event) {
       relatedIssueKeys: [issue.key, ...extracted.relatedIssueKeys],
       confidence: extracted.confidence,
       detection: 'heuristic',
+      cues: extracted.cues,
+      snippet: text,
     });
 
     if (created && isGraphEligible(decision, config)) {

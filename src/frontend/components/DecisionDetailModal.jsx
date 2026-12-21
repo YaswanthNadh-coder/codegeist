@@ -155,6 +155,37 @@ export function DecisionDetailModal({
                     </Link>
                   </Inline>
                 ) : null}
+
+                {decision.cues?.length ? (
+                  <Stack space="space.050">
+                    <Text size="small" color="color.text.subtle">
+                      Why detected (matched cues)
+                    </Text>
+                    <TagGroup>
+                      {decision.cues.slice(0, 8).map((cue) => (
+                        <Tag key={cue} text={cue} />
+                      ))}
+                    </TagGroup>
+                  </Stack>
+                ) : null}
+
+                {decision.snippet ? (
+                  <Stack space="space.025">
+                    <Text size="small" color="color.text.subtle">
+                      Source snippet
+                    </Text>
+                    <Text size="small">&ldquo;{decision.snippet}&rdquo;</Text>
+                  </Stack>
+                ) : null}
+
+                {decision.dismissReason ? (
+                  <Stack space="space.025">
+                    <Text size="small" color="color.text.subtle">
+                      Dismissal reason
+                    </Text>
+                    <Text size="small">{decision.dismissReason}</Text>
+                  </Stack>
+                ) : null}
               </Stack>
             </Box>
 

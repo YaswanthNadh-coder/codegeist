@@ -7,6 +7,7 @@ import { extractIssueKeys } from '../utils/adf.js';
 import { collapseWhitespace, truncate } from '../utils/text.js';
 import { nowIso } from '../utils/time.js';
 import { ValidationError } from '../utils/errors.js';
+import { sanitizeText } from './sanitize.js';
 import { buildTokens } from './similarity.js';
 
 export const VALID_STATUSES = /** @type {const} */ ([
@@ -70,6 +71,9 @@ export const VALID_DETECTIONS = /** @type {const} */ (['heuristic', 'agent', 'ma
  * @property {string} createdAt
  * @property {string} updatedAt
  * @property {boolean} [sample]
+ * @property {string[]} [cues]
+ * @property {string} [snippet]
+ * @property {string} [dismissReason]
  */
 
 /**
@@ -177,6 +181,14 @@ export function createDecisionRecord(input, seq = 1) {
     40
   );
 
+  const cues = normalizeStringList(input.cues, 12);
+  const snippet = typeof input.snippet === 'string' && input.snippet.trim()
+    ? sanitizeText(input.snippet, 200)
+    : '';
+  const dismissReason = typeof input.dismissReason === 'string' && input.dismissReason.trim()
+    ? sanitizeText(input.dismissReason, 300)
+    : '';
+
   return {
     id: typeof input.id === 'string' && input.id.trim() ? input.id.trim() : randomUUID(),
     seq,
@@ -201,5 +213,8 @@ export function createDecisionRecord(input, seq = 1) {
     createdAt: input.createdAt || now,
     updatedAt: input.updatedAt || now,
     ...(input.sample ? { sample: true } : {}),
+    ...(cues.length ? { cues } : {}),
+    ...(snippet ? { snippet } : {}),
+    ...(dismissReason ? { dismissReason } : {}),
   };
 }

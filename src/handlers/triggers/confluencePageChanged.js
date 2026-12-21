@@ -95,6 +95,8 @@ export async function confluencePageChanged(event) {
       relatedIssueKeys: extracted.relatedIssueKeys,
       confidence: extracted.confidence,
       detection: 'heuristic',
+      cues: extracted.cues,
+      snippet: page.text,
     });
 
     if (created && isGraphEligible(decision, config)) {

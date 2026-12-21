@@ -98,6 +98,8 @@ export async function jiraIssueChanged(event) {
           relatedIssueKeys: [issue.key, ...extracted.relatedIssueKeys],
           confidence: extracted.confidence,
           detection: 'heuristic',
+          cues: extracted.cues,
+          snippet: `${issue.summary} ${issue.description}`,
         });
         if (created && isGraphEligible(decision, config)) {
           await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
