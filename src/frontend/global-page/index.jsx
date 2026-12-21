@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import ForgeReconciler, {
   Badge,
+  Box,
   Button,
-  ButtonGroup,
-  DynamicTable,
   EmptyState,
   Heading,
+  Image,
   Inline,
   Label,
   Link,
@@ -16,15 +16,21 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
+  Pagination,
   SectionMessage,
+  SectionMessageAction,
   Select,
   Spinner,
   Stack,
   Text,
   TextArea,
   Textfield,
+  xcss,
 } from '@forge/react';
+import emptyDecisionsIllustration from '../assets/empty-decisions.svg';
 import { StatusLozenge } from '../components/StatusLozenge.jsx';
+
+const ROWS_PER_PAGE = 15;
 
 const STATUS_FILTERS = [
   { label: 'All statuses', value: '' },
@@ -35,68 +41,235 @@ const STATUS_FILTERS = [
   { label: 'Dismissed', value: 'dismissed' },
 ];
 
+const SORT_OPTIONS = [
+  { label: 'Newest first', value: 'newest' },
+  { label: 'Oldest first', value: 'oldest' },
+  { label: 'Title A–Z', value: 'title' },
+];
+
+const tableContainer = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.xlarge',
+  overflow: 'hidden',
+});
+
+const tableHeaderRow = xcss({
+  backgroundColor: 'elevation.surface.sunken',
+  paddingInline: 'space.200',
+  paddingBlock: 'space.150',
+  borderBottomColor: 'color.border',
+  borderBottomWidth: 'border.width',
+  borderBottomStyle: 'solid',
+});
+
+const tableBodyRow = xcss({
+  paddingInline: 'space.200',
+  paddingBlock: 'space.150',
+});
+
+const tableBodyRowBordered = xcss({
+  paddingInline: 'space.200',
+  paddingBlock: 'space.150',
+  borderTopColor: 'color.border',
+  borderTopWidth: 'border.width',
+  borderTopStyle: 'solid',
+});
+
+const colDecision = xcss({ flexGrow: 1, minWidth: '240px' });
+const colStatus = xcss({ width: '112px', minWidth: '112px' });
+const colProject = xcss({ width: '76px', minWidth: '76px' });
+const colSource = xcss({ width: '116px', minWidth: '116px' });
+const colDate = xcss({ width: '100px', minWidth: '100px' });
+const colActions = xcss({ width: '164px', minWidth: '164px', textAlign: 'right' });
+
+const searchFieldWrap = xcss({ width: '260px', minWidth: '200px' });
+const filterSelectWrap = xcss({ width: '164px', minWidth: '140px' });
+const sortSelectWrap = xcss({ width: '150px', minWidth: '132px' });
+
+const stateBox = xcss({
+  paddingBlock: 'space.500',
+  paddingInline: 'space.300',
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderRadius: 'radius.xlarge',
+  textAlign: 'center',
+});
+
+const emptyInnerWrap = xcss({
+  maxWidth: '460px',
+  marginInline: 'auto',
+});
+
+function formatSourceLabel(source) {
+  if (!source) return 'Manual';
+  if (source.issueKey) return source.issueKey;
+  if (source.spaceKey) return `${source.spaceKey} page`;
+  if (source.type === 'manual') return 'Manual';
+  if (source.type === 'agent') return 'Agent';
+  return source.type || 'Manual';
+}
+
 function DecisionLedgerApp() {
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState(null);
+
   const [decisions, setDecisions] = useState([]);
+  const [totalUnfiltered, setTotalUnfiltered] = useState(0);
   const [projects, setProjects] = useState([]);
   const [statusCounts, setStatusCounts] = useState({});
+  const [truncated, setTruncated] = useState(false);
 
   const [query, setQuery] = useState('');
   const [projectOpt, setProjectOpt] = useState({ label: 'All projects', value: '' });
   const [statusOpt, setStatusOpt] = useState(STATUS_FILTERS[0]);
+  const [sortOpt, setSortOpt] = useState(SORT_OPTIONS[0]);
+  const [page, setPage] = useState(1);
 
+  const hasLoadedRef = useRef(false);
   const [supersedeTarget, setSupersedeTarget] = useState(null);
   const [newTitle, setNewTitle] = useState('');
   const [reason, setReason] = useState('');
+  const [modalError, setModalError] = useState('');
 
-  const loadDecisions = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await invoke('listDecisions', {
-        query: query.trim(),
-        projectKey: projectOpt?.value || '',
-        status: statusOpt?.value || '',
-      });
-      setDecisions(res?.decisions || []);
-      setProjects(res?.projects || []);
-      setStatusCounts(res?.statusCounts || {});
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load Decision Ledger.');
-    } finally {
-      setLoading(false);
-    }
-  }, [query, projectOpt, statusOpt]);
+  const loadDecisions = useCallback(
+    async ({ isRefresh = false } = {}) => {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const res = await invoke('listDecisions', {
+          query: query.trim(),
+          projectKey: projectOpt?.value || '',
+          status: statusOpt?.value || '',
+        });
+        if (res?.error) {
+          setError(res.error);
+          return;
+        }
+        setDecisions(res?.decisions || []);
+        setTotalUnfiltered(res?.totalUnfiltered ?? (res?.decisions?.length || 0));
+        setProjects(res?.projects || []);
+        setStatusCounts(res?.statusCounts || {});
+        setTruncated(Boolean(res?.truncated));
+        setPage(1);
+        hasLoadedRef.current = true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load Decision Ledger.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [query, projectOpt, statusOpt]
+  );
 
   useEffect(() => {
-    loadDecisions();
+    loadDecisions({ isRefresh: hasLoadedRef.current });
   }, [loadDecisions]);
+
+  const sortedDecisions = useMemo(() => {
+    const copy = [...decisions];
+    if (sortOpt?.value === 'oldest') {
+      copy.sort((a, b) => String(a.decidedAt || '').localeCompare(String(b.decidedAt || '')));
+    } else if (sortOpt?.value === 'title') {
+      copy.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    } else {
+      copy.sort((a, b) => String(b.decidedAt || '').localeCompare(String(a.decidedAt || '')));
+    }
+    return copy;
+  }, [decisions, sortOpt]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedDecisions.length / ROWS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+  const pageRows = sortedDecisions.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+  const hasActiveFilters = Boolean(query.trim() || projectOpt?.value || statusOpt?.value);
+
+  const handleClearFilters = () => {
+    setQuery('');
+    setProjectOpt({ label: 'All projects', value: '' });
+    setStatusOpt(STATUS_FILTERS[0]);
+  };
+
+  const handleQuickStatus = (statusValue) => {
+    const nextValue = statusOpt?.value === statusValue ? '' : statusValue;
+    const found = STATUS_FILTERS.find((opt) => opt.value === nextValue) || STATUS_FILTERS[0];
+    setStatusOpt(found);
+  };
+
+  const openSupersedeModal = (decision) => {
+    setSupersedeTarget(decision);
+    setNewTitle('');
+    setReason('');
+    setModalError('');
+  };
+
+  const closeSupersedeModal = () => {
+    if (busy) return;
+    setSupersedeTarget(null);
+    setNewTitle('');
+    setReason('');
+    setModalError('');
+  };
 
   const handleDismiss = async (decisionId) => {
     setBusy(true);
+    setNotice(null);
     try {
-      await invoke('dismissDecision', { decisionId });
-      await loadDecisions();
+      const res = await invoke('dismissDecision', { decisionId });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({ appearance: 'success', text: 'Decision dismissed.' });
+      await loadDecisions({ isRefresh: true });
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to dismiss decision.',
+      });
     } finally {
       setBusy(false);
     }
   };
 
   const handleSupersedeSubmit = async () => {
-    if (!supersedeTarget || !newTitle.trim()) return;
+    if (!supersedeTarget) return;
+    if (!newTitle.trim()) {
+      setModalError('Enter a title for the replacement decision.');
+      return;
+    }
     setBusy(true);
+    setModalError('');
     try {
-      await invoke('supersedeDecision', {
+      const res = await invoke('supersedeDecision', {
         decisionId: supersedeTarget.id,
         newTitle: newTitle.trim(),
         reason: reason.trim(),
       });
+      if (res?.error) {
+        setModalError(res.error);
+        return;
+      }
       setSupersedeTarget(null);
       setNewTitle('');
       setReason('');
-      await loadDecisions();
+      setNotice({ appearance: 'success', text: 'Decision superseded with replacement record.' });
+      await loadDecisions({ isRefresh: true });
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'Failed to supersede decision.');
     } finally {
       setBusy(false);
     }
@@ -107,149 +280,331 @@ function DecisionLedgerApp() {
     ...projects.map((p) => ({ label: p, value: p })),
   ];
 
-  const head = {
-    cells: [
-      { key: 'title', content: 'Decision' },
-      { key: 'status', content: 'Status' },
-      { key: 'project', content: 'Project' },
-      { key: 'source', content: 'Source' },
-      { key: 'date', content: 'Decided' },
-      { key: 'actions', content: 'Actions' },
-    ],
-  };
-
-  const rows = decisions.map((d) => ({
-    key: d.id,
-    cells: [
-      {
-        key: 'title',
-        content: (
-          <Stack space="space.025">
-            <Text>{d.title}</Text>
-            <Text>{d.summary}</Text>
-          </Stack>
-        ),
-      },
-      { key: 'status', content: <StatusLozenge status={d.status} /> },
-      { key: 'project', content: d.scope?.projectKey || '—' },
-      {
-        key: 'source',
-        content: d.source?.url ? (
-          <Link href={d.source.url} openNewTab>
-            {d.source.issueKey || d.source.type}
-          </Link>
-        ) : (
-          d.source?.type || 'manual'
-        ),
-      },
-      { key: 'date', content: d.decidedAt ? String(d.decidedAt).slice(0, 10) : '—' },
-      {
-        key: 'actions',
-        content: (
-          <ButtonGroup>
-            {d.status !== 'superseded' && d.status !== 'dismissed' ? (
-              <Button
-                appearance="subtle"
-                isDisabled={busy}
-                onClick={() => setSupersedeTarget(d)}
-              >
-                Supersede
-              </Button>
-            ) : null}
-            {d.status !== 'dismissed' ? (
-              <Button
-                appearance="subtle"
-                isDisabled={busy}
-                onClick={() => handleDismiss(d.id)}
-              >
-                Dismiss
-              </Button>
-            ) : null}
-          </ButtonGroup>
-        ),
-      },
-    ],
-  }));
+  const paginationPages = Array.from({ length: totalPages }, (_, i) => i + 1);
 
   return (
-    <Stack space="space.200">
-      <Inline space="space.150" alignBlock="center" spread="space-between">
-        <Heading as="h2">Decision Ledger</Heading>
-        <Inline space="space.100" alignBlock="center">
-          <Text>Accepted</Text>
+    <Stack space="space.250">
+      <Inline space="space.200" alignBlock="center" spread="space-between" shouldWrap>
+        <Text color="color.text.subtle">
+          Search, review, and supersede recorded team decisions across your allow-listed projects.
+        </Text>
+
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Button
+            appearance={statusOpt?.value === 'accepted' ? 'primary' : 'subtle'}
+            onClick={() => handleQuickStatus('accepted')}
+          >
+            Accepted
+          </Button>
           <Badge appearance="added">{statusCounts.accepted || 0}</Badge>
-          <Text>Proposed</Text>
+          <Button
+            appearance={statusOpt?.value === 'proposed' ? 'primary' : 'subtle'}
+            onClick={() => handleQuickStatus('proposed')}
+          >
+            Proposed
+          </Button>
           <Badge appearance="primary">{statusCounts.proposed || 0}</Badge>
-          <Text>Reversed</Text>
+          <Button
+            appearance={statusOpt?.value === 'reversed' ? 'primary' : 'subtle'}
+            onClick={() => handleQuickStatus('reversed')}
+          >
+            Reversed
+          </Button>
           <Badge appearance="removed">{statusCounts.reversed || 0}</Badge>
         </Inline>
       </Inline>
 
-      {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
+      {error ? (
+        <SectionMessage
+          appearance="error"
+          title="Could not load Decision Ledger"
+          actions={[
+            <SectionMessageAction key="retry" onClick={() => loadDecisions()}>
+              Retry
+            </SectionMessageAction>,
+          ]}
+        >
+          <Text>{error}</Text>
+        </SectionMessage>
+      ) : null}
 
-      <Inline space="space.150" alignBlock="end">
-        <Stack space="space.050">
-          <Label labelFor="ledger-search">Search decisions</Label>
-          <Textfield
-            id="ledger-search"
-            value={query}
-            placeholder="postgres, sso, auth0…"
-            onChange={(e) => setQuery(e?.target?.value ?? e ?? '')}
-          />
-        </Stack>
-        <Stack space="space.050">
-          <Label labelFor="ledger-project">Project</Label>
-          <Select
-            inputId="ledger-project"
-            options={projectOptions}
-            value={projectOpt}
-            onChange={(opt) => setProjectOpt(opt)}
-          />
-        </Stack>
-        <Stack space="space.050">
-          <Label labelFor="ledger-status">Status</Label>
-          <Select
-            inputId="ledger-status"
-            options={STATUS_FILTERS}
-            value={statusOpt}
-            onChange={(opt) => setStatusOpt(opt)}
-          />
-        </Stack>
-        <Button appearance="primary" onClick={loadDecisions} isDisabled={loading}>
-          Refresh
+      {notice ? (
+        <SectionMessage appearance={notice.appearance}>
+          <Text>{notice.text}</Text>
+        </SectionMessage>
+      ) : null}
+
+      {truncated ? (
+        <SectionMessage appearance="warning" title="Showing first 300 stored decisions">
+          <Text>Refine your project filter or search query to narrow results.</Text>
+        </SectionMessage>
+      ) : null}
+
+      <Inline space="space.150" alignBlock="end" shouldWrap>
+        <Box xcss={searchFieldWrap}>
+          <Stack space="space.050">
+            <Label labelFor="ledger-search">Search decisions</Label>
+            <Textfield
+              id="ledger-search"
+              value={query}
+              placeholder="postgres, sso, auth0…"
+              onChange={(e) => setQuery(e?.target?.value ?? e ?? '')}
+            />
+          </Stack>
+        </Box>
+
+        <Box xcss={filterSelectWrap}>
+          <Stack space="space.050">
+            <Label labelFor="ledger-project">Project</Label>
+            <Select
+              inputId="ledger-project"
+              options={projectOptions}
+              value={projectOpt}
+              onChange={(opt) => setProjectOpt(opt || { label: 'All projects', value: '' })}
+            />
+          </Stack>
+        </Box>
+
+        <Box xcss={filterSelectWrap}>
+          <Stack space="space.050">
+            <Label labelFor="ledger-status">Status</Label>
+            <Select
+              inputId="ledger-status"
+              options={STATUS_FILTERS}
+              value={statusOpt}
+              onChange={(opt) => setStatusOpt(opt || STATUS_FILTERS[0])}
+            />
+          </Stack>
+        </Box>
+
+        <Box xcss={sortSelectWrap}>
+          <Stack space="space.050">
+            <Label labelFor="ledger-sort">Sort by</Label>
+            <Select
+              inputId="ledger-sort"
+              options={SORT_OPTIONS}
+              value={sortOpt}
+              onChange={(opt) => setSortOpt(opt || SORT_OPTIONS[0])}
+            />
+          </Stack>
+        </Box>
+
+        {hasActiveFilters ? (
+          <Button appearance="subtle" onClick={handleClearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
+
+        <Button
+          iconBefore="refresh"
+          onClick={() => loadDecisions({ isRefresh: true })}
+          isDisabled={loading || refreshing}
+        >
+          {refreshing ? 'Refreshing…' : 'Refresh'}
         </Button>
       </Inline>
 
       {loading ? (
-        <Spinner size="large" />
-      ) : rows.length > 0 ? (
-        <DynamicTable head={head} rows={rows} rowsPerPage={15} />
+        <Box xcss={stateBox}>
+          <Inline space="space.150" alignBlock="center" alignInline="center">
+            <Spinner size="medium" />
+            <Text color="color.text.subtle">Loading recorded decisions…</Text>
+          </Inline>
+        </Box>
+      ) : error ? null : pageRows.length > 0 ? (
+        <Stack space="space.150">
+          <Box xcss={tableContainer}>
+            <Box xcss={tableHeaderRow}>
+              <Inline space="space.200" alignBlock="center">
+                <Box xcss={colDecision}>
+                  <Text size="small" weight="semibold" color="color.text.subtle">
+                    Decision
+                  </Text>
+                </Box>
+                <Box xcss={colStatus}>
+                  <Text size="small" weight="semibold" color="color.text.subtle">
+                    Status
+                  </Text>
+                </Box>
+                <Box xcss={colProject}>
+                  <Text size="small" weight="semibold" color="color.text.subtle">
+                    Project
+                  </Text>
+                </Box>
+                <Box xcss={colSource}>
+                  <Text size="small" weight="semibold" color="color.text.subtle">
+                    Source
+                  </Text>
+                </Box>
+                <Box xcss={colDate}>
+                  <Text size="small" weight="semibold" color="color.text.subtle">
+                    Decided
+                  </Text>
+                </Box>
+                <Box xcss={colActions}>
+                  <Text size="small" weight="semibold" color="color.text.subtle" align="end">
+                    Actions
+                  </Text>
+                </Box>
+              </Inline>
+            </Box>
+
+            {pageRows.map((d, idx) => {
+              const canSupersede = d.status !== 'superseded' && d.status !== 'dismissed';
+              const canDismiss = d.status !== 'dismissed';
+              return (
+                <Box key={d.id} xcss={idx === 0 ? tableBodyRow : tableBodyRowBordered}>
+                  <Inline space="space.200" alignBlock="center">
+                    <Box xcss={colDecision}>
+                      <Stack space="space.025">
+                        <Text weight="semibold">{d.title}</Text>
+                        <Text size="small" color="color.text.subtle" maxLines={2}>
+                          {d.summary}
+                        </Text>
+                      </Stack>
+                    </Box>
+
+                    <Box xcss={colStatus}>
+                      <StatusLozenge status={d.status} />
+                    </Box>
+
+                    <Box xcss={colProject}>
+                      <Text size="small" color="color.text.subtle">
+                        {d.scope?.projectKey || '—'}
+                      </Text>
+                    </Box>
+
+                    <Box xcss={colSource}>
+                      {d.source?.url ? (
+                        <Link href={d.source.url} openNewTab>
+                          {formatSourceLabel(d.source)}
+                        </Link>
+                      ) : (
+                        <Text size="small" color="color.text.subtle">
+                          {formatSourceLabel(d.source)}
+                        </Text>
+                      )}
+                    </Box>
+
+                    <Box xcss={colDate}>
+                      <Text size="small" color="color.text.subtle">
+                        {d.decidedAt ? String(d.decidedAt).slice(0, 10) : '—'}
+                      </Text>
+                    </Box>
+
+                    <Box xcss={colActions}>
+                      {canSupersede || canDismiss ? (
+                        <Inline space="space.050" alignInline="end" alignBlock="center">
+                          {canSupersede ? (
+                            <Button
+                              appearance="subtle"
+                              spacing="compact"
+                              isDisabled={busy}
+                              onClick={() => openSupersedeModal(d)}
+                            >
+                              Supersede
+                            </Button>
+                          ) : null}
+                          {canDismiss ? (
+                            <Button
+                              appearance="subtle"
+                              spacing="compact"
+                              isDisabled={busy}
+                              onClick={() => handleDismiss(d.id)}
+                            >
+                              Dismiss
+                            </Button>
+                          ) : null}
+                        </Inline>
+                      ) : (
+                        <Text size="small" color="color.text.subtlest" align="end">
+                          —
+                        </Text>
+                      )}
+                    </Box>
+                  </Inline>
+                </Box>
+              );
+            })}
+          </Box>
+
+          <Inline space="space.150" alignBlock="center" spread="space-between" shouldWrap>
+            <Text size="small" color="color.text.subtle">
+              Showing {startIdx + 1}–{Math.min(startIdx + ROWS_PER_PAGE, sortedDecisions.length)} of{' '}
+              {sortedDecisions.length} decision{sortedDecisions.length === 1 ? '' : 's'}
+            </Text>
+            {totalPages > 1 ? (
+              <Pagination
+                pages={paginationPages}
+                selectedIndex={currentPage - 1}
+                onChange={(_e, nextPage) => setPage(nextPage)}
+                label="Decision ledger pages"
+              />
+            ) : null}
+          </Inline>
+        </Stack>
+      ) : hasActiveFilters || totalUnfiltered > 0 ? (
+        <Box xcss={stateBox}>
+          <EmptyState
+            header="No matching decisions"
+            description="No decisions match your current search or filter selection."
+            primaryAction={
+              <Button appearance="primary" onClick={handleClearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        </Box>
       ) : (
-        <EmptyState
-          header="No matching decisions"
-          description="Adjust your filters or allow-list a project in Precedent settings to capture decisions automatically."
-        />
+        <Box xcss={stateBox}>
+          <Box xcss={emptyInnerWrap}>
+            <Stack space="space.150" alignInline="center">
+              <Image src={emptyDecisionsIllustration} alt="" width={160} height={112} />
+              <Heading as="h3" size="medium">
+                No decisions recorded yet
+              </Heading>
+              <Text color="color.text.subtle">
+                Allow-list a project in Precedent settings, then post a comment starting with
+                Decision: or record one directly from a Jira issue panel.
+              </Text>
+              <Box paddingBlockStart="space.050">
+                <Button appearance="primary" onClick={() => loadDecisions({ isRefresh: true })}>
+                  Refresh ledger
+                </Button>
+              </Box>
+            </Stack>
+          </Box>
+        </Box>
       )}
 
       <ModalTransition>
         {supersedeTarget ? (
-          <Modal onClose={() => setSupersedeTarget(null)}>
+          <Modal onClose={closeSupersedeModal}>
             <ModalHeader>
-              <ModalTitle>Supersede: {supersedeTarget.title}</ModalTitle>
+              <ModalTitle>Supersede decision</ModalTitle>
             </ModalHeader>
             <ModalBody>
               <Stack space="space.150">
+                <Text size="small" color="color.text.subtle">
+                  Replacing: <Text as="strong">{supersedeTarget.title}</Text>
+                </Text>
+                {modalError ? (
+                  <SectionMessage appearance="error">
+                    <Text>{modalError}</Text>
+                  </SectionMessage>
+                ) : null}
                 <Stack space="space.050">
                   <Label labelFor="sup-title">Replacement decision title</Label>
                   <Textfield
                     id="sup-title"
                     value={newTitle}
+                    maxLength={120}
                     placeholder="New choice replacing the earlier decision"
                     onChange={(e) => setNewTitle(e?.target?.value ?? e ?? '')}
                   />
                 </Stack>
                 <Stack space="space.050">
-                  <Label labelFor="sup-reason">Reason</Label>
+                  <Label labelFor="sup-reason">Reason (optional)</Label>
                   <TextArea
                     id="sup-reason"
                     value={reason}
@@ -260,7 +615,7 @@ function DecisionLedgerApp() {
               </Stack>
             </ModalBody>
             <ModalFooter>
-              <Button appearance="subtle" onClick={() => setSupersedeTarget(null)}>
+              <Button appearance="subtle" onClick={closeSupersedeModal} isDisabled={busy}>
                 Cancel
               </Button>
               <Button

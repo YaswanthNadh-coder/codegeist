@@ -1,19 +1,19 @@
 import { Lozenge } from '@forge/react';
 
-const APPEARANCE_BY_STATUS = {
-  accepted: 'success',
-  proposed: 'inprogress',
-  superseded: 'moved',
-  reversed: 'removed',
-  dismissed: 'default',
+const STATUS_META = {
+  accepted: { appearance: 'success', label: 'Accepted' },
+  proposed: { appearance: 'inprogress', label: 'Proposed' },
+  superseded: { appearance: 'moved', label: 'Superseded' },
+  reversed: { appearance: 'removed', label: 'Reversed' },
+  dismissed: { appearance: 'default', label: 'Dismissed' },
 };
 
 /**
- * Renders a Forge UI Kit Lozenge styled for a decision status.
+ * Renders a Forge UI Kit Lozenge styled consistently for a decision status.
  *
  * @param {{ status?: string }} props
  */
 export function StatusLozenge({ status = 'accepted' }) {
-  const appearance = APPEARANCE_BY_STATUS[status] || 'default';
-  return <Lozenge appearance={appearance}>{status.toUpperCase()}</Lozenge>;
+  const meta = STATUS_META[status] || { appearance: 'default', label: status };
+  return <Lozenge appearance={meta.appearance}>{meta.label}</Lozenge>;
 }

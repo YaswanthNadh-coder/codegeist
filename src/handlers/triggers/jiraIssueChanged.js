@@ -20,7 +20,7 @@ import { isTransientError } from '../../utils/errors.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
 
-const RELEVANT_CHANGELOG_FIELDS = new Set(['summary', 'description', 'labels', 'Component']);
+const RELEVANT_CHANGELOG_FIELDS = new Set(['summary', 'description', 'labels', 'Component', 'component', 'components']);
 
 /**
  * Trigger handler for `avi:jira:created:issue` and `avi:jira:updated:issue`.

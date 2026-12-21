@@ -1,8 +1,10 @@
 import {
+  Box,
   Button,
-  ButtonGroup,
+  Inline,
   Link,
   SectionMessage,
+  SectionMessageAction,
   Stack,
   Tag,
   TagGroup,
@@ -29,19 +31,28 @@ import {
  */
 export function ConflictBanner({ conflict, busy = false, onConfirm, onDismiss }) {
   const confidencePct = Math.round((conflict.score || 0) * 100);
+  const actions = conflict.decisionUrl
+    ? [
+        <SectionMessageAction key="open" href={conflict.decisionUrl}>
+          Open decision source
+        </SectionMessageAction>,
+      ]
+    : undefined;
 
   return (
     <SectionMessage
       appearance="warning"
-      title={`Possible conflict (${confidencePct}% match): ${conflict.decisionTitle}`}
+      title={`Possible conflict (${confidencePct}% match)`}
+      actions={actions}
     >
       <Stack space="space.100">
-        <Text>{conflict.reason}</Text>
+        <Text weight="semibold">{conflict.decisionTitle}</Text>
+        <Text color="color.text.subtle">{conflict.reason}</Text>
         {conflict.decisionUrl ? (
-          <Text>
-            Source decision:{' '}
+          <Text size="small" color="color.text.subtlest">
+            Recorded on{' '}
             <Link href={conflict.decisionUrl} openNewTab>
-              {conflict.decisionTitle}
+              source thread
             </Link>
           </Text>
         ) : null}
@@ -52,22 +63,24 @@ export function ConflictBanner({ conflict, busy = false, onConfirm, onDismiss })
             ))}
           </TagGroup>
         ) : null}
-        <ButtonGroup>
-          <Button
-            appearance="warning"
-            isDisabled={busy}
-            onClick={() => onConfirm(conflict.decisionId)}
-          >
-            Confirm conflict
-          </Button>
-          <Button
-            appearance="subtle"
-            isDisabled={busy}
-            onClick={() => onDismiss(conflict.decisionId)}
-          >
-            Dismiss
-          </Button>
-        </ButtonGroup>
+        <Box paddingBlockStart="space.050">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Button
+              appearance="warning"
+              isDisabled={busy}
+              onClick={() => onConfirm(conflict.decisionId)}
+            >
+              Confirm conflict
+            </Button>
+            <Button
+              appearance="subtle"
+              isDisabled={busy}
+              onClick={() => onDismiss(conflict.decisionId)}
+            >
+              Dismiss
+            </Button>
+          </Inline>
+        </Box>
       </Stack>
     </SectionMessage>
   );

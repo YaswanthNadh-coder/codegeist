@@ -18,6 +18,25 @@ export function truncate(text, maxLength) {
 }
 
 /**
+ * Truncates text to at most `maxLength` characters on a word boundary when possible,
+ * avoiding mid-word cuts in titles and summaries.
+ *
+ * @param {string} text
+ * @param {number} maxLength
+ * @returns {string}
+ */
+export function truncateWords(text, maxLength) {
+  if (typeof text !== 'string') return '';
+  const cleaned = text.trim();
+  if (cleaned.length <= maxLength) return cleaned;
+  if (maxLength <= 1) return cleaned.slice(0, maxLength);
+  const sliced = cleaned.slice(0, maxLength - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const boundary = lastSpace >= Math.floor(maxLength * 0.55) ? sliced.slice(0, lastSpace) : sliced;
+  return `${boundary.replace(/[,;:\-–—]+$/, '').trimEnd()}…`;
+}
+
+/**
  * Collapses repeated whitespace into single spaces and trims ends.
  *
  * @param {string} text

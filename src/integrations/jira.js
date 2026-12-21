@@ -2,7 +2,7 @@
  * @fileoverview Jira Cloud REST API v3 client wrappers using `@forge/api` (`asUser` / `asApp`).
  */
 
-import api, { route } from '@forge/api';
+import { asApp as forgeAsApp, asUser as forgeAsUser, route } from '@forge/api';
 import { adfToText, textToAdf } from '../utils/adf.js';
 import { TransientError } from '../utils/errors.js';
 
@@ -29,12 +29,12 @@ async function handleResponse(res, { allowMissing = false, context = 'Jira API' 
 }
 
 /**
- * Picks `api.asUser()` or `api.asApp()` client.
+ * Picks `asUser()` or `asApp()` client.
  *
  * @param {boolean} useUser
  */
 function client(useUser) {
-  return useUser ? api.asUser() : api.asApp();
+  return useUser ? forgeAsUser() : forgeAsApp();
 }
 
 /**
@@ -45,7 +45,7 @@ function client(useUser) {
 let cachedBaseUrl = '';
 export async function getSiteBaseUrl() {
   if (cachedBaseUrl) return cachedBaseUrl;
-  const res = await api.asApp().requestJira(route`/rest/api/3/serverInfo`);
+  const res = await forgeAsApp().requestJira(route`/rest/api/3/serverInfo`);
   const data = await handleResponse(res, { allowMissing: true, context: 'getSiteBaseUrl' });
   cachedBaseUrl = typeof data?.baseUrl === 'string' ? data.baseUrl.replace(/\/$/, '') : '';
   return cachedBaseUrl;
@@ -137,7 +137,7 @@ export async function getIssueComments(issueKey, { asUser = true, maxResults = 5
  * @param {string} commentId
  */
 export async function getIssueComment(issueKey, commentId) {
-  const res = await api.asApp().requestJira(
+  const res = await forgeAsApp().requestJira(
     route`/rest/api/3/issue/${issueKey}/comment/${commentId}`
   );
   return handleResponse(res, {
@@ -153,7 +153,7 @@ export async function getIssueComment(issueKey, commentId) {
  * @param {string} text
  */
 export async function addIssueComment(issueKey, text) {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+  const res = await forgeAsApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -211,7 +211,7 @@ export async function getUserDisplayNames(accountIds) {
     params.set('maxResults', String(chunk.length));
 
     try {
-      const res = await api.asUser().requestJira(route`/rest/api/3/user/bulk?${params}`);
+      const res = await forgeAsUser().requestJira(route`/rest/api/3/user/bulk?${params}`);
       const data = await handleResponse(res, { allowMissing: true, context: 'getUserDisplayNames' });
       for (const user of data?.values || []) {
         if (user?.accountId && user?.displayName) {

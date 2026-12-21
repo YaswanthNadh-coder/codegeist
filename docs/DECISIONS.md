@@ -58,3 +58,25 @@
 - **Test Files**: 15 passed (15)
 - **Tests**: 108 passed (108), 0 failed
 - **Duration**: 7.76s (ESLint clean across `src`, `test`, `scripts`)
+
+---
+
+## Live Bug Audit & UI Redesign (21 Dec 2026)
+
+- **CJS/ESM Webpack Interop Crash (`resolver_out_namespaceObject is not a constructor`)**:
+  - *Root cause*: `package.json` uses `"type": "module"`, while `@forge/resolver@2.0.2` and `@forge/api@8.6.0` are CommonJS. Because `src/index.js` eagerly imports all handlers, `import Resolver from '@forge/resolver'` + `new Resolver()` in `issuePanelResolver.js:24:18` crashed **every** Forge function invocation on initialization.
+  - *Fix*: Switched all 3 resolvers (`issuePanelResolver.js`, `globalPageResolver.js`, `adminResolver.js`) to the named export `makeResolver({...})`, and switched `src/integrations/{jira,confluence,teamworkGraphQuery}.js` from default `import api from '@forge/api'` to named `asApp`, `asUser`, and `route` imports.
+- **Resolver Authorization & Degraded Confluence Status**:
+  - Added shared `canUserViewDecision()` in `src/core/permissions.js` and enforced it on `globalPageResolver` (`supersedeDecision`, `dismissDecision`), `issuePanelResolver` (`confirmConflict`, `dismissConflict`), and `actions/supersedeDecision.js` (`existingReplacement`).
+  - `adminResolver` now returns `spacesStatus: 'ok' | 'unavailable'` instead of silently turning HTTP 401 into an empty Confluence space list.
+- **Detection & Conflict Precision Fixes (PAY-1..PAY-25 Dry-Run)**:
+  - Preserved negative polarity on `Rejected:` leads (`PAY-8`: `"Reject: GraphQL federation for internal microservices"`).
+  - Added `truncateWords()` in `src/utils/text.js` for clean word-boundary title truncation (`PAY-3`).
+  - Filtered generic modifiers (e.g. `"custom"`, `"retry"`) out of `extractRejectedTerms` (`PAY-14` vs `PAY-6`).
+  - Computed conflict similarity from prose only (excluding Jira labels so shared tags like `precedent-demo` never cause false positives), filtered cue/filler tokens, and required real reversal/rejection or strong topical overlap. Dry-run now flags **exactly 3/3** true conflicts (`PAY-13 -> d-1`, `PAY-14 -> d-2`, `PAY-15 -> d-3`) and **0** false positives.
+- **UI Kit Redesign (`admin-page`, `global-page`, `issue-panel`, `components/*`)**:
+  - Removed duplicate page `<Heading as="h2">` titles where Jira already renders `Precedent settings` and `Decision Ledger` (respecting the host).
+  - Fixed full-width stretched `Save settings` button (replaced bare `<ButtonGroup>` inside `<Stack>` with `<Inline>`), constrained Admin form width (`780px`), added diagnostic metric tiles (`elevation.surface.sunken`, `radius.large`), and surfaced Confluence unavailability clearly.
+  - Replaced unstyled default `DynamicTable` on Decision Ledger with a single rounded container (`radius.xlarge`), sunken header row, soft dividers, shared column alignment, interactive sort/status quick-filters, pagination, and distinct loading / error+retry / first-use illustrated empty state (`src/frontend/assets/empty-decisions.svg`) / filtered-empty states.
+  - Polished Issue Panel `ConflictBanner`, `DecisionCard`, `BriefingView`, `DecisionForm` (preserves input on failure), and sentence-case `StatusLozenge`. Fixed `useProductContext` missing-issueKey infinite spinner.
+- **Test Verification**: Added `test/unit/resolverAndQuality.test.js`. `npm run check` passed (**16/16 test files, 116/116 tests**, ESLint clean); `forge lint` returned `No issues found.`

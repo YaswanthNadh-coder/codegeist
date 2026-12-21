@@ -58,3 +58,9 @@ Every entry below was verified directly against Atlassian developer documentatio
 
 ## 10. Forge LLM Usage
 - Default: **none**. All background detection uses deterministic heuristics (`src/core/detect.js`) and Rovo Agent / external MCP clients perform LLM reasoning using our structured actions.
+
+## 11. CJS/ESM Bundler Interop & UI Kit 2 (`@forge/react@12.6.1`) Findings (21 Dec 2026)
+- **Critical**: With `"type": "module"` in `package.json`, Forge's webpack bundler compiles `import Resolver from '@forge/resolver'` (`@forge/resolver@2.0.2`, CJS with `exports.default = Resolver; exports.makeResolver = makeResolver;`) into a namespace object (`resolver_out_namespaceObject`), throwing `TypeError: resolver_out_namespaceObject is not a constructor` at module load. Use the named export `makeResolver({...})` instead, and prefer named imports (`asApp`, `asUser`, `route`) from `@forge/api@8.6.0` rather than default `import api`.
+- **UI Kit 2 exports**: `Grid` and `Flex` are **not** exported from `@forge/react@12.6.1` (`ui-kit-components.d.ts`), even though their prop types exist in `@atlaskit/forge-react-types`. Compose aligned layouts with `Box` + `Inline` + `Stack` + `xcss`.
+- **`EmptyState` & local SVG assets**: `EmptyStateProps` in `@forge/react@12.6.1` has no `imageUrl` prop. Local SVG imports (`import emptyImg from '../assets/empty-decisions.svg'`) bundle cleanly via Forge Native UI bundler (`<Image src={emptyImg} alt="" />`) with zero external egress.
+- **`route` with `URLSearchParams`**: Verified in `@forge/api/out/safeUrl.js` that `parameter instanceof URLSearchParams` serializes via `parameter.toString()` in query mode.

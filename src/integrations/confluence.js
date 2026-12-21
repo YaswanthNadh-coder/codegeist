@@ -2,7 +2,7 @@
  * @fileoverview Confluence Cloud REST API v2 wrappers using `@forge/api`.
  */
 
-import api, { route } from '@forge/api';
+import { asApp as forgeAsApp, asUser as forgeAsUser, route } from '@forge/api';
 import { adfToText, confluenceStorageToText } from '../utils/adf.js';
 import { TransientError } from '../utils/errors.js';
 
@@ -34,7 +34,7 @@ async function handleResponse(res, { allowMissing = false, context = 'Confluence
  */
 export async function getPage(pageId, { asUser = false } = {}) {
   if (!pageId) return null;
-  const client = asUser ? api.asUser() : api.asApp();
+  const client = asUser ? forgeAsUser() : forgeAsApp();
   const res = await client.requestConfluence(
     route`/wiki/api/v2/pages/${pageId}?body-format=storage`
   );
@@ -75,7 +75,7 @@ export async function getPage(pageId, { asUser = false } = {}) {
  */
 export async function getSpace(spaceId, { asUser = false } = {}) {
   if (!spaceId) return null;
-  const client = asUser ? api.asUser() : api.asApp();
+  const client = asUser ? forgeAsUser() : forgeAsApp();
   const res = await client.requestConfluence(route`/wiki/api/v2/spaces/${spaceId}`);
   return handleResponse(res, { allowMissing: true, context: `getSpace(${spaceId})` });
 }
@@ -87,7 +87,7 @@ export async function getSpace(spaceId, { asUser = false } = {}) {
  * @returns {Promise<Array<{ id: string, key: string, name: string }>>}
  */
 export async function listSpaces({ asUser = true } = {}) {
-  const client = asUser ? api.asUser() : api.asApp();
+  const client = asUser ? forgeAsUser() : forgeAsApp();
   const res = await client.requestConfluence(route`/wiki/api/v2/spaces?limit=100`);
   const data = await handleResponse(res, { allowMissing: true, context: 'listSpaces' });
   return (data?.results || []).map((s) => ({
@@ -105,7 +105,7 @@ export async function listSpaces({ asUser = true } = {}) {
  */
 export async function getFooterComment(commentId, { asUser = false } = {}) {
   if (!commentId) return null;
-  const client = asUser ? api.asUser() : api.asApp();
+  const client = asUser ? forgeAsUser() : forgeAsApp();
   const res = await client.requestConfluence(
     route`/wiki/api/v2/footer-comments/${commentId}?body-format=storage`
   );

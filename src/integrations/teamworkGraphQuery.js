@@ -3,7 +3,7 @@
  * Degrades gracefully when Teamwork Graph read scopes or query keys are unavailable.
  */
 
-import api from '@forge/api';
+import { asUser } from '@forge/api';
 import { logWarn } from '../utils/logger.js';
 
 /**
@@ -14,7 +14,7 @@ import { logWarn } from '../utils/logger.js';
  */
 export async function probeTeamworkGraph() {
   try {
-    const res = await api.asUser().requestTeamworkGraph(`
+    const res = await asUser().requestTeamworkGraph(`
       query {
         echo(myString: "precedent-ok")
       }

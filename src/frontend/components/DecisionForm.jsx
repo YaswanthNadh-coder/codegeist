@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Button,
+  HelperMessage,
   Label,
   Modal,
   ModalBody,
@@ -22,12 +23,13 @@ const STATUS_OPTIONS = [
 
 /**
  * Modal form for manually recording a decision on an issue.
+ * `onSubmit` returns `true` when saved cleanly so input is preserved on errors.
  *
  * @param {{
  *   isOpen: boolean,
  *   busy?: boolean,
  *   onClose: () => void,
- *   onSubmit: (data: { title: string, summary: string, rationale: string, status: string }) => Promise<void>
+ *   onSubmit: (data: { title: string, summary: string, rationale: string, status: string }) => Promise<boolean>
  * }} props
  */
 export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
@@ -37,42 +39,68 @@ export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
   const [statusOption, setStatusOption] = useState(STATUS_OPTIONS[0]);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!isOpen) {
+      setError('');
+    }
+  }, [isOpen]);
+
+  const resetFields = () => {
+    setTitle('');
+    setSummary('');
+    setRationale('');
+    setStatusOption(STATUS_OPTIONS[0]);
+    setError('');
+  };
+
+  const handleClose = () => {
+    if (busy) return;
+    resetFields();
+    onClose();
+  };
+
   const handleSave = async () => {
     if (!title.trim() || !summary.trim()) {
       setError('Both title and summary are required.');
       return;
     }
     setError('');
-    await onSubmit({
+    const ok = await onSubmit({
       title: title.trim(),
       summary: summary.trim(),
       rationale: rationale.trim(),
       status: statusOption?.value || 'accepted',
     });
-    setTitle('');
-    setSummary('');
-    setRationale('');
+    if (ok) {
+      resetFields();
+    } else {
+      setError('Could not save decision. Check the message in the panel and try again.');
+    }
   };
 
   return (
     <ModalTransition>
       {isOpen ? (
-        <Modal onClose={onClose}>
+        <Modal onClose={handleClose}>
           <ModalHeader>
             <ModalTitle>Record decision</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <Stack space="space.150">
               {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
+
               <Stack space="space.050">
-                <Label labelFor="dec-title">Title (imperative, max 120 chars)</Label>
+                <Label labelFor="dec-title">Decision title</Label>
                 <Textfield
                   id="dec-title"
                   value={title}
+                  maxLength={120}
                   placeholder="Use Postgres, not DynamoDB, for ledger"
                   onChange={(e) => setTitle(e?.target?.value ?? e ?? '')}
                 />
+                <HelperMessage>Short imperative phrasing, up to 120 characters.</HelperMessage>
               </Stack>
+
               <Stack space="space.050">
                 <Label labelFor="dec-summary">Summary</Label>
                 <TextArea
@@ -82,6 +110,7 @@ export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
                   onChange={(e) => setSummary(e?.target?.value ?? e ?? '')}
                 />
               </Stack>
+
               <Stack space="space.050">
                 <Label labelFor="dec-rationale">Rationale (optional)</Label>
                 <TextArea
@@ -90,24 +119,29 @@ export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
                   placeholder="Why this choice was made and trade-offs considered"
                   onChange={(e) => setRationale(e?.target?.value ?? e ?? '')}
                 />
+                <HelperMessage>Stored privately in Jira — never sent to Teamwork Graph.</HelperMessage>
               </Stack>
+
               <Stack space="space.050">
                 <Label labelFor="dec-status">Status</Label>
                 <Select
                   inputId="dec-status"
                   options={STATUS_OPTIONS}
                   value={statusOption}
-                  onChange={(opt) => setStatusOption(opt)}
+                  onChange={(opt) => setStatusOption(opt || STATUS_OPTIONS[0])}
                 />
+                <HelperMessage>
+                  Only Accepted decisions sync to Teamwork Graph once this project is allow-listed.
+                </HelperMessage>
               </Stack>
             </Stack>
           </ModalBody>
           <ModalFooter>
-            <Button appearance="subtle" onClick={onClose} isDisabled={busy}>
+            <Button appearance="subtle" onClick={handleClose} isDisabled={busy}>
               Cancel
             </Button>
             <Button appearance="primary" onClick={handleSave} isDisabled={busy}>
-              {busy ? 'Saving...' : 'Save decision'}
+              {busy ? 'Saving…' : 'Save decision'}
             </Button>
           </ModalFooter>
         </Modal>

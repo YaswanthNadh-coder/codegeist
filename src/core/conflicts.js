@@ -27,6 +27,14 @@ const REVERSAL_CUE_PATTERNS = [
 const REINTRODUCE_ACTION_RE =
   /\b(?:use|add|build|implement|adopt|enable|introduce|switch\s+to|bring\s+back|create|migrate\s+to)\b/i;
 
+const CONFLICT_NOISE_TERMS = new Set([
+  'instead', 'rather', 'across', 'won', 'build', 'building', 'create', 'implement', 'revert',
+  'drop', 'replace', 'switch', 'move', 'remove', 'deprecate', 'keep', 'add', 'prepare',
+  'compare', 'audit', 'document', 'upgrade', 'custom', 'service', 'services', 'system',
+  'internal', 'external', 'legacy', 'public', 'private', 'all', 'via', 'due', 'based',
+  'design', 'review', 'check', 'support', 'back', 'items', 'flow', 'data', 'api', 'apis',
+]);
+
 /**
  * Finds candidate conflicts between a Jira issue and a list of stored decisions.
  *
@@ -78,11 +86,9 @@ export function findConflicts({
   const issueProject = (issue.projectKey || issue.key.split('-')[0] || '').toUpperCase();
   const linkedKeys = new Set(issue.linkedIssueKeys || []);
 
-  const issueTokens = buildTokens(
-    issueText,
-    [...(issue.components || []), ...(issue.labels || [])],
-    60
-  );
+  // Build content tokens from prose only so shared project labels (e.g. sprint/demo tags)
+  // never manufacture topical overlap between unrelated decisions.
+  const issueTokens = buildTokens(issueText, [], 60).filter((t) => !CONFLICT_NOISE_TERMS.has(t));
   const issueTokenSet = new Set(issueTokens);
 
   const activeDecisions = decisions.filter((d) => {
@@ -99,9 +105,14 @@ export function findConflicts({
 
   if (activeDecisions.length === 0) return [];
 
+  const decisionContentTokens = (decision) =>
+    buildTokens(`${decision.title || ''} ${decision.summary || ''}`, [], 40).filter(
+      (t) => !CONFLICT_NOISE_TERMS.has(t)
+    );
+
   const idfMap = computeIdf([
     issueTokens,
-    ...activeDecisions.map((d) => d.tokens || tokenize(`${d.title} ${d.summary}`)),
+    ...activeDecisions.map((d) => decisionContentTokens(d)),
   ]);
 
   const issueReversalCues = REVERSAL_CUE_PATTERNS.filter((p) => p.re.test(issueText)).map(
@@ -113,16 +124,22 @@ export function findConflicts({
   const candidates = [];
 
   for (const decision of activeDecisions) {
-    const decTokens =
-      decision.tokens?.length
-        ? decision.tokens
-        : buildTokens(`${decision.title} ${decision.summary}`, decision.scope?.keywords || [], 40);
+    const decTokens = decisionContentTokens(decision);
+    const { score: baseSim, matchedTerms: rawMatchedTerms } = similarity(
+      issueTokens,
+      decTokens,
+      idfMap
+    );
+    const matchedTerms = rawMatchedTerms.filter((t) => !CONFLICT_NOISE_TERMS.has(t));
 
-    const { score: baseSim, matchedTerms } = similarity(issueTokens, decTokens, idfMap);
-
+    const decLabelSet = new Set(
+      (decision.scope?.labels || []).flatMap((l) => tokenize(String(l)))
+    );
     const titleAndKeywordTokens = new Set([
-      ...tokenize(decision.title),
-      ...(decision.scope?.keywords || []).flatMap((k) => tokenize(k)),
+      ...tokenize(decision.title).filter((t) => !CONFLICT_NOISE_TERMS.has(t)),
+      ...(decision.scope?.keywords || [])
+        .flatMap((k) => tokenize(k))
+        .filter((t) => !CONFLICT_NOISE_TERMS.has(t) && !decLabelSet.has(t)),
     ]);
 
     const coreMatches = matchedTerms.filter((t) => titleAndKeywordTokens.has(t));
@@ -134,12 +151,14 @@ export function findConflicts({
     const reintroducedRejected = rejectedTerms.filter((t) => issueTokenSet.has(t));
 
     const hasReversalMatch =
-      issueReversalCues.length > 0 && (coreMatches.length > 0 || matchedTerms.length >= 2);
+      issueReversalCues.length > 0 &&
+      (coreMatches.length >= 2 || (coreMatches.length >= 1 && baseSim >= 0.16));
     const hasRejectedReintroduction =
       reintroducedRejected.length > 0 && (issueHasReintroduceAction || issueReversalCues.length > 0);
+    const hasStrongDirectOverlap = baseSim >= 0.55 && coreMatches.length >= 2;
 
-    // Require at least some topical signal before applying metadata boosts
-    if (matchedTerms.length === 0 && reintroducedRejected.length === 0) {
+    // Require genuine contradiction or strong core overlap — never surface weak/aligned matches
+    if (!hasReversalMatch && !hasRejectedReintroduction && !hasStrongDirectOverlap) {
       continue;
     }
 

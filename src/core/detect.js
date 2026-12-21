@@ -4,7 +4,7 @@
  */
 
 import { extractIssueKeys } from '../utils/adf.js';
-import { collapseWhitespace, splitSentences, truncate } from '../utils/text.js';
+import { collapseWhitespace, splitSentences, truncate, truncateWords } from '../utils/text.js';
 import { buildTokens } from './similarity.js';
 
 const EXPLICIT_MARKER_RE = /(?:^|\s)(?:\/decision|#decision)\b/i;
@@ -260,7 +260,7 @@ export function extractDecision(text, meta = {}) {
   const rawTitle = cleanTitleLead(
     meta.titleHint && meta.isAdrPage ? meta.titleHint : trimTitleSentence(decisionSentence)
   );
-  const title = truncate(collapseWhitespace(rawTitle), 120);
+  const title = truncateWords(collapseWhitespace(rawTitle), 120);
 
   const rationale = extractRationale(cleaned, sentences);
   const summarySource = sentences.slice(0, 3).join(' ') || cleaned;
@@ -309,9 +309,11 @@ function trimTitleSentence(sentence) {
  * @returns {string}
  */
 function cleanTitleLead(raw) {
+  const isRejectedLead = /^#{0,4}\s*rejected\s*[:\-–]\s*/i.test(raw);
   let out = raw
     .replace(/^#{1,4}\s*/g, '')
-    .replace(/^(?:decision|resolution|outcome|final\s+choice|chosen\s+approach|approved|rejected)\s*[:\-–]\s*/i, '')
+    .replace(/^(?:decision|resolution|outcome|final\s+choice|chosen\s+approach|approved)\s*[:\-–]\s*/i, '')
+    .replace(/^rejected\s*[:\-–]\s*/i, '')
     .replace(/^we(?:'ve| have)?\s+decided\s+(?:to\s+|that\s+|on\s+)?/i, '')
     .replace(/^agreed\s*[:\-–]\s*/i, '')
     .replace(/^we(?:'ll| will)\s+(?:go|proceed)\s+with\s+/i, 'Use ')
@@ -322,6 +324,9 @@ function cleanTitleLead(raw) {
     .trim();
 
   if (!out) return raw.trim();
+  if (isRejectedLead) {
+    return `Reject: ${out}`.replace(/\.+$/, '');
+  }
   // Capitalize first letter
   out = out.charAt(0).toUpperCase() + out.slice(1);
   // Strip trailing period for crisp imperative title
@@ -359,6 +364,17 @@ function extractRationale(fullText, sentences) {
  * @param {string} text
  * @returns {string[]}
  */
+const GENERIC_REJECTED_TERMS = new Set([
+  'custom', 'build', 'building', 'create', 'implement', 'using', 'new', 'old', 'legacy',
+  'service', 'services', 'system', 'systems', 'tool', 'tools', 'app', 'api', 'code', 'data',
+  'feature', 'solution', 'approach', 'option', 'item', 'work', 'change', 'update', 'support',
+  'internal', 'external', 'default', 'basic', 'simple', 'standard', 'manual', 'auto', 'native',
+  'local', 'remote', 'global', 'public', 'private', 'static', 'dynamic', 'async', 'sync',
+  'retry', 'scheduler', 'table', 'endpoint', 'flow', 'logic', 'layer', 'module', 'handler',
+  'worker', 'instead', 'rather', 'also', 'back', 'more', 'less', 'only', 'just', 'very',
+  'own', 'homegrown', 'in-house', 'third-party',
+]);
+
 export function extractRejectedTerms(text) {
   if (!text) return [];
   const patterns = [
@@ -375,7 +391,9 @@ export function extractRejectedTerms(text) {
     while ((match = re.exec(text)) !== null) {
       const phrase = match[1].toLowerCase().trim();
       for (const tok of buildTokens(phrase, [], 4)) {
-        terms.add(tok);
+        if (!GENERIC_REJECTED_TERMS.has(tok)) {
+          terms.add(tok);
+        }
       }
     }
   }

@@ -3,10 +3,16 @@ import { StatusLozenge } from './StatusLozenge.jsx';
 
 const cardStyle = xcss({
   padding: 'space.150',
+  backgroundColor: 'elevation.surface.raised',
   borderColor: 'color.border',
   borderWidth: 'border.width',
   borderStyle: 'solid',
-  borderRadius: 'border.radius',
+  borderRadius: 'radius.large',
+});
+
+const titleColStyle = xcss({
+  flexGrow: 1,
+  minWidth: '0px',
 });
 
 /**
@@ -16,23 +22,35 @@ const cardStyle = xcss({
  */
 export function DecisionCard({ decision }) {
   const dateLabel = decision.decidedAt ? String(decision.decidedAt).slice(0, 10) : '';
-  const sourceLabel = decision.source?.issueKey || decision.source?.spaceKey || decision.source?.type || 'manual';
+  const sourceLabel =
+    decision.source?.issueKey ||
+    decision.source?.spaceKey ||
+    (decision.source?.type === 'manual' ? 'Manual' : decision.source?.type || 'Manual');
 
   return (
     <Box xcss={cardStyle}>
-      <Stack space="space.075">
-        <Inline space="space.100" alignBlock="center" spread="space-between">
-          <Heading as="h4">{decision.title}</Heading>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="start" spread="space-between">
+          <Box xcss={titleColStyle}>
+            <Heading as="h4" size="xsmall">
+              {decision.title}
+            </Heading>
+          </Box>
           <StatusLozenge status={decision.status} />
         </Inline>
-        <Text>{decision.summary}</Text>
+
+        <Text size="small">{decision.summary}</Text>
+
         {decision.rationale ? (
-          <Text>Rationale: {decision.rationale}</Text>
+          <Text size="small" color="color.text.subtle">
+            Rationale: {decision.rationale}
+          </Text>
         ) : null}
-        <Inline space="space.150" alignBlock="center">
-          <Text>
+
+        <Inline space="space.150" alignBlock="center" shouldWrap spread="space-between">
+          <Text size="small" color="color.text.subtlest">
             {sourceLabel}
-            {dateLabel ? ` • ${dateLabel}` : ''}
+            {dateLabel ? ` · ${dateLabel}` : ''}
           </Text>
           {decision.source?.url ? (
             <Link href={decision.source.url} openNewTab>
@@ -40,6 +58,7 @@ export function DecisionCard({ decision }) {
             </Link>
           ) : null}
         </Inline>
+
         {decision.scope?.components?.length ? (
           <TagGroup>
             {decision.scope.components.slice(0, 4).map((comp) => (

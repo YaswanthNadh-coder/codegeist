@@ -68,6 +68,45 @@ export async function canUserViewPage(pageId) {
 }
 
 /**
+ * Checks whether the current invoking user (`asUser()`) can view a single decision
+ * based on its source Jira issue, Confluence page, or first related issue key.
+ *
+ * @param {import('../core/decisionModel.js').Decision | null | undefined} decision
+ * @param {{
+ *   issueChecks?: Map<string, Promise<boolean>>,
+ *   pageChecks?: Map<string, Promise<boolean>>
+ * }} [caches]
+ * @returns {Promise<boolean>}
+ */
+export async function canUserViewDecision(decision, caches = {}) {
+  if (!decision) return false;
+  const issueChecks = caches.issueChecks || new Map();
+  const pageChecks = caches.pageChecks || new Map();
+  const src = decision.source || {};
+
+  if (src.issueKey) {
+    if (!issueChecks.has(src.issueKey)) {
+      issueChecks.set(src.issueKey, canUserViewIssue(src.issueKey));
+    }
+    return Boolean(await issueChecks.get(src.issueKey));
+  }
+  if (src.pageId) {
+    if (!pageChecks.has(src.pageId)) {
+      pageChecks.set(src.pageId, canUserViewPage(src.pageId));
+    }
+    return Boolean(await pageChecks.get(src.pageId));
+  }
+  if (decision.relatedIssueKeys?.length) {
+    const key = decision.relatedIssueKeys[0];
+    if (!issueChecks.has(key)) {
+      issueChecks.set(key, canUserViewIssue(key));
+    }
+    return Boolean(await issueChecks.get(key));
+  }
+  return true;
+}
+
+/**
  * Filters a list of decisions down to only those whose source Jira issue or Confluence page
  * the invoking user can actually view (`asUser()`). Caches per-call checks to avoid redundant API hits.
  *
@@ -78,36 +117,11 @@ export async function canUserViewPage(pageId) {
 export async function filterViewableDecisions(decisions) {
   if (!Array.isArray(decisions) || decisions.length === 0) return [];
 
-  /** @type {Map<string, Promise<boolean>>} */
-  const issueChecks = new Map();
-  /** @type {Map<string, Promise<boolean>>} */
-  const pageChecks = new Map();
-
-  const checkDecision = async (decision) => {
-    const src = decision.source || {};
-    if (src.issueKey) {
-      if (!issueChecks.has(src.issueKey)) {
-        issueChecks.set(src.issueKey, canUserViewIssue(src.issueKey));
-      }
-      return issueChecks.get(src.issueKey);
-    }
-    if (src.pageId) {
-      if (!pageChecks.has(src.pageId)) {
-        pageChecks.set(src.pageId, canUserViewPage(src.pageId));
-      }
-      return pageChecks.get(src.pageId);
-    }
-    // Manual or agent-created decision with relatedIssueKeys: verify at least one linked issue is viewable
-    if (decision.relatedIssueKeys?.length) {
-      const key = decision.relatedIssueKeys[0];
-      if (!issueChecks.has(key)) {
-        issueChecks.set(key, canUserViewIssue(key));
-      }
-      return issueChecks.get(key);
-    }
-    return true;
+  const caches = {
+    issueChecks: new Map(),
+    pageChecks: new Map(),
   };
 
-  const results = await Promise.all(decisions.map((d) => checkDecision(d)));
+  const results = await Promise.all(decisions.map((d) => canUserViewDecision(d, caches)));
   return decisions.filter((_d, idx) => Boolean(results[idx]));
 }

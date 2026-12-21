@@ -5,7 +5,7 @@
 
 import { loadConfig } from '../../core/config.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
-import { canUserViewIssue, canUserViewPage } from '../../core/permissions.js';
+import { canUserViewDecision } from '../../core/permissions.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -39,11 +39,7 @@ export async function supersedeDecision(payload, context) {
       return { error: `Decision ${decisionId} not found.` };
     }
 
-    if (oldDec.source?.issueKey && !(await canUserViewIssue(oldDec.source.issueKey))) {
-      timer.done({ outcome: 'forbidden' });
-      return { error: 'You do not have permission to supersede this decision.' };
-    }
-    if (oldDec.source?.pageId && !(await canUserViewPage(oldDec.source.pageId))) {
+    if (!(await canUserViewDecision(oldDec))) {
       timer.done({ outcome: 'forbidden' });
       return { error: 'You do not have permission to supersede this decision.' };
     }
@@ -58,6 +54,10 @@ export async function supersedeDecision(payload, context) {
       if (!existingReplacement) {
         timer.done({ outcome: 'replacement_not_found' });
         return { error: `Replacement decision ${replacementId} not found.` };
+      }
+      if (!(await canUserViewDecision(existingReplacement))) {
+        timer.done({ outcome: 'replacement_forbidden' });
+        return { error: 'You do not have permission to reference that replacement decision.' };
       }
     } else if (newTitle) {
       const { decision: created } = await createOrMergeDecision({
