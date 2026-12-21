@@ -2,9 +2,11 @@
  * @fileoverview Forge Resolver for the Jira Admin Page ("Precedent settings").
  */
 
+import { getAppContext } from '@forge/api';
 import { makeResolver } from '@forge/resolver';
 import { loadConfig, saveConfig } from '../../core/config.js';
 import { computeRemovalsOnConfigChange, isGraphEligible } from '../../core/graphEligibility.js';
+import { buildMcpInfo } from '../../core/mcpInfo.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
 import { loadSampleDecisions, removeSampleDecisions } from '../../demo/sampleService.js';
@@ -74,6 +76,17 @@ export const adminResolver = makeResolver({
 
   removeSampleData: async () => {
     return removeSampleDecisions();
+  },
+
+  getMcpInfo: async () => {
+    let runtimeAppId = '';
+    try {
+      const ctx = getAppContext();
+      runtimeAppId = ctx?.appAri ? String(ctx.appAri) : '';
+    } catch {
+      runtimeAppId = '';
+    }
+    return buildMcpInfo(runtimeAppId ? { appId: runtimeAppId } : undefined);
   },
 
   saveAdminConfig: async ({ payload }) => {

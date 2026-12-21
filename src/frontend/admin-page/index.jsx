@@ -17,6 +17,7 @@ import ForgeReconciler, {
   Toggle,
   xcss,
 } from '@forge/react';
+import { McpConnectCard } from '../components/McpConnectCard.jsx';
 import { SetupChecklist } from '../components/SetupChecklist.jsx';
 
 const pageContainer = xcss({
@@ -112,6 +113,7 @@ function AdminPageApp() {
   const [decisionsTruncated, setDecisionsTruncated] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
   const [lastEventAt, setLastEventAt] = useState(null);
+  const [mcpInfo, setMcpInfo] = useState(null);
 
   const loadAdmin = useCallback(async ({ isRefresh = false } = {}) => {
     if (isRefresh) {
@@ -121,7 +123,11 @@ function AdminPageApp() {
     }
     setLoadError('');
     try {
-      const res = await invoke('getAdminState');
+      const [res, mcpRes] = await Promise.all([
+        invoke('getAdminState'),
+        invoke('getMcpInfo').catch(() => null),
+      ]);
+      if (mcpRes?.url) setMcpInfo(mcpRes);
       const cfg = res?.config || {};
       const projList = res?.projects || [];
       const spaceList = res?.spaces || [];
@@ -560,6 +566,8 @@ function AdminPageApp() {
             </Box>
           </Stack>
         </Box>
+
+        <McpConnectCard mcpInfo={mcpInfo} />
       </Stack>
     </Box>
   );
