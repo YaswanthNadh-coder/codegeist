@@ -2,6 +2,11 @@ app:
   id: ari:cloud:ecosystem::app/87057632-0302-408b-841f-8cbf6a6a4ecb
   runtime:
     name: nodejs22.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   rovo:
     tag: decision
     description: Decision memory, briefings, and conflict warnings for teams.

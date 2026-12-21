@@ -62,6 +62,13 @@ describe('manifest.yml wiring & Forge schema validation', () => {
     expect(rovo.keywords.join('').length).toBeLessThanOrEqual(50);
   });
 
+  it('declares multi-app compatibility (jira required, confluence optional) for shared KVS storage', () => {
+    expect(manifest.app?.compatibility).toEqual({
+      jira: { required: true },
+      confluence: { required: false },
+    });
+  });
+
   it('passes @forge/manifest schema validation cleanly (allowing app.rovo accepted by forge lint 16.2.0)', async () => {
     const result = await validateForgeManifest(false, MANIFEST_PATH);
     const unexpectedErrors = result.errors.filter(
