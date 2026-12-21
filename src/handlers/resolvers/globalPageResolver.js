@@ -9,7 +9,7 @@ import { extractDecision, scoreDecisionText } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
 import { loadSampleDecisions } from '../../demo/sampleService.js';
-import { listActivity, recordActivity } from '../../store/activity.js';
+import { getLastSeenBySource, listActivity, recordActivity } from '../../store/activity.js';
 import { getChecklistFlags, setChecklistFlag } from '../../store/checklist.js';
 import {
   createOrMergeDecision,
@@ -304,7 +304,7 @@ export const globalPageResolver = makeResolver({
   },
 
   getLedgerHealth: async () => {
-    const [config, ingestState, scanResult, recentActivity, recentConflictChecks, manualFlags] =
+    const [config, ingestState, scanResult, recentActivity, recentConflictChecks, manualFlags, lastSeenBySource] =
       await Promise.all([
         loadConfig(),
         getIngestState(),
@@ -312,6 +312,7 @@ export const globalPageResolver = makeResolver({
         listActivity(20),
         listRecentConflictChecks(15).catch(() => []),
         getChecklistFlags(),
+        getLastSeenBySource(),
       ]);
 
     const conflictRows = recentConflictChecks.filter((c) => c.conflictCount > 0);
@@ -331,6 +332,7 @@ export const globalPageResolver = makeResolver({
       recentConflictChecks: recentConflictChecks.slice(0, 10),
       activeConflictChecksCount: conflictRows.length,
       lastEventAt: recentActivity[0]?.ts || null,
+      lastSeenBySource,
       manualFlags,
     };
   },

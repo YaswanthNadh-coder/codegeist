@@ -88,6 +88,14 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
   const events = health?.recentActivity || [];
   const conflictChecks = health?.recentConflictChecks || [];
   const cfg = health?.configSummary || {};
+  const lastSeen = health?.lastSeenBySource || {};
+  const triggerRows = [
+    { key: 'jira_comment', label: 'Jira comment', ts: lastSeen.jira_comment || null },
+    { key: 'jira_issue', label: 'Jira issue', ts: lastSeen.jira_issue || null },
+    { key: 'confluence_page', label: 'Confluence page', ts: lastSeen.confluence_page || null },
+    { key: 'confluence_comment', label: 'Confluence comment', ts: lastSeen.confluence_comment || null },
+  ];
+  const anyTriggerSeen = triggerRows.some((r) => Boolean(r.ts));
 
   return (
     <Stack space="space.250">
@@ -106,6 +114,62 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
         manualFlags={health?.manualFlags || {}}
         onToggleFlag={onToggleFlag}
       />
+
+      <Stack space="space.150">
+        <Heading as="h3" size="small">
+          Triggers
+        </Heading>
+        {!anyTriggerSeen ? (
+          <SectionMessage appearance="information" title="No trigger events received yet">
+            <Text>
+              No events received yet. Post a comment on any issue; it should appear as
+              skipped_not_allowlisted or created. If nothing appears, run forge install --upgrade.
+            </Text>
+          </SectionMessage>
+        ) : null}
+        <Box xcss={tableContainer}>
+          <Box xcss={tableHeaderRow}>
+            <Inline space="space.150" alignBlock="center">
+              <Box xcss={colType}>
+                <Text size="small" weight="semibold" color="color.text.subtle">
+                  Source
+                </Text>
+              </Box>
+              <Box xcss={colNote}>
+                <Text size="small" weight="semibold" color="color.text.subtle">
+                  Last event
+                </Text>
+              </Box>
+              <Box xcss={colOutcome}>
+                <Text size="small" weight="semibold" color="color.text.subtle">
+                  Status
+                </Text>
+              </Box>
+            </Inline>
+          </Box>
+          {triggerRows.map((tr, idx) => (
+            <Box key={tr.key} xcss={idx === 0 ? rowBase : rowBordered}>
+              <Inline space="space.150" alignBlock="center">
+                <Box xcss={colType}>
+                  <Text size="small" weight="semibold">
+                    {tr.label}
+                  </Text>
+                </Box>
+                <Box xcss={colNote}>
+                  <Text size="small" color="color.text.subtle">
+                    {formatTime(tr.ts)}
+                  </Text>
+                </Box>
+                <Box xcss={colOutcome}>
+                  <Lozenge appearance={tr.ts ? 'success' : 'default'}>
+                    {tr.ts ? 'Seen' : 'Never seen'}
+                  </Lozenge>
+                </Box>
+              </Inline>
+            </Box>
+          ))}
+        </Box>
+      </Stack>
 
       <Stack space="space.150">
         <Inline space="space.150" alignBlock="center" spread="space-between" shouldWrap>

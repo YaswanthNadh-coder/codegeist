@@ -8,7 +8,14 @@ import { sanitizeText } from '../core/sanitize.js';
 import { nowIso } from '../utils/time.js';
 
 const ACTIVITY_KEY = 'precedent:activity:v1';
+const LAST_SEEN_KEY = 'precedent:last-seen:v1';
 const MAX_EVENTS = 25;
+const TRIGGER_SOURCES = new Set([
+  'jira_comment',
+  'jira_issue',
+  'confluence_page',
+  'confluence_comment',
+]);
 
 /**
  * @typedef {Object} ActivityEvent
@@ -54,6 +61,16 @@ export async function recordActivity(entry) {
     };
     list.unshift(item);
     await kvs.set(ACTIVITY_KEY, list.slice(0, MAX_EVENTS));
+
+    if (TRIGGER_SOURCES.has(entry.type)) {
+      const prevSeen = /** @type {Record<string, string | null> | undefined} */ (
+        await kvs.get(LAST_SEEN_KEY)
+      );
+      await kvs.set(LAST_SEEN_KEY, {
+        ...(prevSeen || {}),
+        [entry.type]: ts,
+      });
+    }
   } catch {
     // Activity logging is best-effort and must never break primary workflows.
   }
@@ -72,5 +89,33 @@ export async function listActivity(limit = 20) {
     return existing.slice(0, limit);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Returns the last seen ISO timestamp for each product event trigger source,
+ * stored independently of the 25-event ring buffer.
+ *
+ * @returns {Promise<{
+ *   jira_comment: string | null,
+ *   jira_issue: string | null,
+ *   confluence_page: string | null,
+ *   confluence_comment: string | null
+ * }>}
+ */
+export async function getLastSeenBySource() {
+  const defaults = {
+    jira_comment: null,
+    jira_issue: null,
+    confluence_page: null,
+    confluence_comment: null,
+  };
+  try {
+    const stored = /** @type {Record<string, string | null> | undefined} */ (
+      await kvs.get(LAST_SEEN_KEY)
+    );
+    return { ...defaults, ...(stored || {}) };
+  } catch {
+    return defaults;
   }
 }

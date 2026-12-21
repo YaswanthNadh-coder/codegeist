@@ -4,6 +4,7 @@
 
 import { loadConfig } from '../../core/config.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
+import { recordActivity } from '../../store/activity.js';
 import { listAllDecisions, setGraphState } from '../../store/decisions.js';
 import { clearConnection, setConnectionId } from '../../store/ingestState.js';
 import { createTimer, logEvent } from '../../utils/logger.js';
@@ -42,6 +43,12 @@ export async function onConnectionChange(request) {
         outcome: 'ok',
       });
     }
+    await recordActivity({
+      type: 'graph_connection',
+      outcome: action.toLowerCase(),
+      source: 'connector',
+      note: `Teamwork Graph connector ${action.toLowerCase()}`,
+    });
     timer.done({ action, outcome: 'ok' });
     return { status: 'SUCCESS' };
   }
@@ -54,6 +61,12 @@ export async function onConnectionChange(request) {
         .filter((d) => d.graph?.ingested === true)
         .map((d) => setGraphState(d.id, { ingested: false }))
     );
+    await recordActivity({
+      type: 'graph_connection',
+      outcome: 'deleted',
+      source: 'connector',
+      note: 'Teamwork Graph connector deleted; cleared ingested flags',
+    });
     timer.done({ action, outcome: 'ok' });
     return { status: 'SUCCESS' };
   }
