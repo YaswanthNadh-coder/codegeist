@@ -13,17 +13,17 @@
 5. *(For External MCP Clients)* In **Atlassian Administration → Apps → Sites → `<your-site>` → Connected apps → Precedent**, toggle **External MCP client access** ON.
 
 ## 3. Connect an External MCP Client (Claude Code / Cursor)
-Run `node scripts/print-client-config.mjs` to print the exact URL (`https://mcp.atlassian.com/forge/<appId>`).
+Run `node scripts/print-client-config.mjs` (or copy straight from **Precedent settings**) for the endpoint `https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb`.
 - **Claude Code CLI**:
   ```bash
-  claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<appId>
+  claude mcp add --transport http precedent https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb
   ```
 - **Cursor (`.cursor/mcp.json`)**:
   ```json
   {
     "mcpServers": {
       "precedent": {
-        "url": "https://mcp.atlassian.com/forge/<appId>"
+        "url": "https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb"
       }
     }
   }

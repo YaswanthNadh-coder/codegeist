@@ -29,3 +29,9 @@
 
 9. **KVS Prefix Scan Cap (`maxItems = 500`)**:
    - `listAllDecisionsWithMeta` / `adminResolver` / `reconcileScheduled` scan up to 500 decisions via KVS prefix query to fit within Forge function execution budgets. When the cap is reached, `decisionsTruncated: true` is logged (`store.decisions.truncated`) and surfaced in **Precedent settings**.
+
+10. **Sample Data Isolation**:
+    - The 10 `[Sample]` decisions loaded via **Load sample data** set `sample: true` and are strictly excluded from Teamwork Graph ingestion (`isGraphEligible` returns `false`), even when `accepted` and in an allow-listed project.
+
+11. **Tier 1 / Tier 2 Scope**:
+    - Open Conflicts cross-project persisted tab (`T1-1`), Review queue bulk/edit-before-accept (`T1-2`), Agent/MCP `proposed`-default gating (`T1-3`), and Tier 2 items (dashboard gadget, Confluence Publish as ADR, byline, Bitbucket, TWG query consumer) are tracked as follow-on enhancements after Tier 0 deployment.

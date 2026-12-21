@@ -1,6 +1,6 @@
 {
   "name": "precedent",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Decision memory for humans and AI agents. Atlassian Codegeist 2026 submission.",
   "type": "module",
   "private": true,

@@ -8,7 +8,7 @@ const manifest = yaml.load(fs.readFileSync(manifestPath, 'utf8'));
 
 const RECOMMENDED_BLOCK = `app:
   rovo:
-    tag: preced
+    tag: decision
     description: Decision memory, briefings, and conflict warnings for teams.
     keywords: [decisions, adr, context]`;
 

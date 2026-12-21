@@ -13,7 +13,7 @@ Precedent implements **Decision Historian** (`rovo:agent` key `decision-historia
 - **Qualifying files**: `manifest.yml`, `resources/agent/prompts/decision-historian.txt`, `skills/precedent-briefing/SKILL.md`, `src/handlers/actions/*.js`.
 
 ### 2. Atlassian MCP (`rovo:mcp`)
-Precedent exposes 6 structured tools (`get-work-briefing`, `search-decisions`, `check-decision-conflicts`, `find-prior-attempts`, `who-to-ask`, `record-decision`) through a `rovo:mcp` module (`precedent-mcp`) at `https://mcp.atlassian.com/forge/<appId>`. External AI coding agents such as Claude Code and Cursor authenticate via OAuth 2.1 and inherit the invoking user's Jira/Confluence permissions (`api.asUser()`).
+Precedent exposes 6 structured tools (`get-work-briefing`, `search-decisions`, `check-decision-conflicts`, `find-prior-attempts`, `who-to-ask`, `record-decision`) through a `rovo:mcp` module (`precedent-mcp`) at `https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb`. External AI coding agents such as Claude Code and Cursor authenticate via OAuth 2.1 and inherit the invoking user's Jira/Confluence permissions (`asUser()`).
 - **Qualifying files**: `manifest.yml` (`rovo:mcp`), `src/handlers/actions/*.js`, `src/core/permissions.js`, `scripts/print-client-config.mjs`, `scripts/mcp-smoke-test.mjs`.
 
 ### 3. Teamwork Graph (`graph:connector`)

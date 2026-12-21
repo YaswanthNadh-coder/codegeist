@@ -4,9 +4,9 @@
 - **Category**: Apps for Software Teams
 - **Tagline**: Capture engineering decisions automatically, warn on conflicting Jira work, and serve context to Rovo & MCP coding agents.
 - **Runs on Atlassian**: Yes (100% Forge-hosted, zero external egress)
-- **Support URL**: `<GITHUB_ISSUES_OR_SUPPORT_URL>`
-- **Privacy Policy URL**: `<PUBLIC_URL_TO_docs/SECURITY_PRIVACY.md>`
-- **Documentation URL**: `<PUBLIC_URL_TO_README_OR_DOCS>`
+- **Support URL**: https://github.com/YaswanthNadh-coder/codegeist/issues
+- **Privacy Policy URL**: https://github.com/YaswanthNadh-coder/codegeist/blob/main/docs/SECURITY_PRIVACY.md
+- **Documentation URL**: https://github.com/YaswanthNadh-coder/codegeist#readme
 
 ## Highlights
 1. **Zero-effort decision capture** from Jira comments/issues and Confluence pages/comments — no external AI keys or billing overhead.

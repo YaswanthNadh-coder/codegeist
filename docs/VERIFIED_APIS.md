@@ -64,3 +64,9 @@ Every entry below was verified directly against Atlassian developer documentatio
 - **UI Kit 2 exports**: `Grid` and `Flex` are **not** exported from `@forge/react@12.6.1` (`ui-kit-components.d.ts`), even though their prop types exist in `@atlaskit/forge-react-types`. Compose aligned layouts with `Box` + `Inline` + `Stack` + `xcss`.
 - **`EmptyState` & local SVG assets**: `EmptyStateProps` in `@forge/react@12.6.1` has no `imageUrl` prop. Local SVG imports (`import emptyImg from '../assets/empty-decisions.svg'`) bundle cleanly via Forge Native UI bundler (`<Image src={emptyImg} alt="" />`) with zero external egress.
 - **`route` with `URLSearchParams`**: Verified in `@forge/api/out/safeUrl.js` that `parameter instanceof URLSearchParams` serializes via `parameter.toString()` in query mode.
+
+## 12. Phase 3 Tier 0 `[VERIFY]` Results (21 Dec 2026)
+- **`getAppContext()` in `@forge/api@8.6.0`**: Verified in `node_modules/@forge/api/out/api/runtime.d.ts` — exported named function returning `appAri: AppAri`. Used in `adminResolver.getMcpInfo` with generated fallback `src/generated/appInfo.js` (`scripts/gen-app-info.mjs`, wired to `npm run predeploy`).
+- **`graph:connector.icons` format**: Verified against Atlassian developer docs — both absolute HTTPS URLs and local `resource:<key>;<file>` SVG pointers are supported. Keeping `resource:app-icons;icon-light.svg` / `icon-dark.svg` (accepted by `forge lint` and `forge deploy`) preserves zero external egress / **Runs on Atlassian**.
+- **`app.rovo.tag` constraints**: Verified against Atlassian developer docs — max length is **8 characters** (used as `<tag>-<skill-name>` prefix). Updated `preced` → `decision` (8/8 chars, meaningful whole word). `decision-memory` (15 chars) exceeds the limit.
+- **`CodeBlockProps` in `@forge/react@12.6.1`**: Verified `text`, `language` (`'shell'`, `'json'`), `showLineNumbers`, `shouldWrapLongLines`.

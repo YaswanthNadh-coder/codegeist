@@ -89,3 +89,22 @@
   - **Impact metrics, Record decision, & Detail modal**: Added live impact metric cards (`Total`, `Pending review`, `With rationale`, `Synced to graph`, `Conflicts caught`), **Record decision** button/modal on Ledger, and `DecisionDetailModal` showing full rationale, confidence `ProgressBar`, `<User>` deciders, source link, related issues, and supersession chain.
   - **Deferred** (to avoid scope upgrades/reinstall churn before submission): Jira dashboard gadget (Item 5) and Confluence "Publish as ADR" (Item 6, requires `write:page:confluence`).
 - **Verification**: Added `test/unit/ledgerFeatures.test.js`. `npm run check` passed (**17/17 test files, 120/120 tests**, ESLint clean); `forge lint` returned `No issues found.`
+
+## Phase 3 — Tier 0 Verification Log (21 Dec 2026)
+- **T0-1 (`c66309f`) — Sample Data Loader & Graph Exclusion**:
+  - *Before*: `test/unit/sampleData.test.js` **failed 1/1** (`Resolver has no definition for 'loadSampleData'`).
+  - *After*: Added `src/demo/sampleDecisions.js`, `src/demo/sampleService.js`, `sample?: boolean` in `decisionModel.js`, graph exclusion in `graphEligibility.js`, `deleteDecision` in `store/decisions.js`, and UI controls on Admin & Ledger empty state. `npm run check` **18/18 files, 122/122 tests passed**.
+- **T0-2 (`8afe00a`) — Conflict Tester**:
+  - *Before*: `test/unit/conflictTester.test.js` **failed 1/1** (`Resolver has no definition for 'testConflicts'`).
+  - *After*: Added `testConflicts` resolver (permission-filtered, plain-English matched explanation) and `ConflictTester.jsx` in renamed **Test detection & conflicts** tab. `npm run check` **19/19 files, 123/123 tests passed**.
+- **T0-3 (`440f546`) — MCP Connect Card & Generated `appInfo`**:
+  - *Before*: `test/unit/mcpInfo.test.js` **failed 1/1** (`Cannot find module '../../src/generated/appInfo.js'`).
+  - *After*: Added `scripts/gen-app-info.mjs` (`predeploy`), `src/generated/appInfo.js`, `src/core/mcpInfo.js`, `adminResolver.getMcpInfo` (`getAppContext().appAri` + fallback), and `McpConnectCard.jsx`. `npm run check` **20/20 files, 124/124 tests passed**.
+- **T0-4 (`ff5742a`) — Truthful Context-Aware Setup Checklist**:
+  - *Before*: `test/unit/checklist.test.js` **failed 1/1** (`Cannot find module '../../src/core/checklist.js'`).
+  - *After*: Added `src/core/checklist.js`, `src/store/checklist.js` (`precedent:checklist:v1`), `setChecklistFlag` on both resolvers, and updated `SetupChecklist.jsx` with `admin`/`ledger` copy and prize badges. `npm run check` **21/21 files, 125/125 tests passed**.
+- **T0-5 (`a35e5ce`) — Connector Activity & Per-Source Trigger Health**:
+  - *Before*: `test/unit/triggerHealth.test.js` **failed 2/2** (`getLastSeenBySource is not a function`; no `graph_connection` events).
+  - *After*: Added `precedent:last-seen:v1` independent of the 25-event ring buffer, `onConnectionChange` activity logging, and 4-row Triggers status table + diagnosis message in `HealthPanel.jsx`. Kept `resource:app-icons;*.svg` icons per verified Atlassian docs (zero egress). `npm run check` **22/22 files, 127/127 tests passed**.
+- **T0-6 — Release Hygiene**:
+  - Updated `app.rovo.tag` to `decision` (8/8 chars), added MIT `LICENSE`, `CHANGELOG.md`, `docs/HUMAN_TODO.md`, updated `README.md`, `marketplace/listing.md`, `docs/SUBMISSION.md`, `docs/JUDGE_INSTRUCTIONS.md`, bumped `package.json` to `1.0.0`.
