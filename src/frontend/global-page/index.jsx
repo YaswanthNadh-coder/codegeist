@@ -387,6 +387,20 @@ function DecisionLedgerApp() {
     }
   };
 
+  const handleToggleChecklistFlag = async (key, value) => {
+    try {
+      const res = await invoke('setChecklistFlag', { key, value });
+      if (res?.manualFlags) {
+        setHealth((prev) => (prev ? { ...prev, manualFlags: res.manualFlags } : prev));
+      }
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to update checklist.',
+      });
+    }
+  };
+
   const handleLoadSampleData = async () => {
     const targetProject = projectOpt?.value || allowedProjects[0] || '';
     if (!targetProject) return;
@@ -929,6 +943,7 @@ function DecisionLedgerApp() {
               loading={healthLoading}
               error={healthError}
               onRefresh={loadHealth}
+              onToggleFlag={handleToggleChecklistFlag}
             />
           </Box>
         </TabPanel>

@@ -75,7 +75,7 @@ function formatTime(iso) {
  *   onRefresh: () => void
  * }} props
  */
-export function HealthPanel({ health, loading, error, onRefresh }) {
+export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag }) {
   if (loading && !health) {
     return (
       <Inline space="space.150" alignBlock="center">
@@ -98,9 +98,13 @@ export function HealthPanel({ health, loading, error, onRefresh }) {
       ) : null}
 
       <SetupChecklist
-        allowedProjectsCount={cfg.allowedProjects?.length || 0}
+        surface="ledger"
+        allowedProjects={cfg.allowedProjects || []}
         totalDecisions={health?.totalDecisions || 0}
+        sampleCount={health?.sampleCount || 0}
         graphConnected={Boolean(health?.ingestState?.connectionId)}
+        manualFlags={health?.manualFlags || {}}
+        onToggleFlag={onToggleFlag}
       />
 
       <Stack space="space.150">

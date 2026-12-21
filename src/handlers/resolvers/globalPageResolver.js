@@ -10,6 +10,7 @@ import { isGraphEligible } from '../../core/graphEligibility.js';
 import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
 import { loadSampleDecisions } from '../../demo/sampleService.js';
 import { listActivity, recordActivity } from '../../store/activity.js';
+import { getChecklistFlags, setChecklistFlag } from '../../store/checklist.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -303,16 +304,18 @@ export const globalPageResolver = makeResolver({
   },
 
   getLedgerHealth: async () => {
-    const [config, ingestState, scanResult, recentActivity, recentConflictChecks] =
+    const [config, ingestState, scanResult, recentActivity, recentConflictChecks, manualFlags] =
       await Promise.all([
         loadConfig(),
         getIngestState(),
         listAllDecisionsWithMeta({ maxItems: 300 }),
         listActivity(20),
         listRecentConflictChecks(15).catch(() => []),
+        getChecklistFlags(),
       ]);
 
     const conflictRows = recentConflictChecks.filter((c) => c.conflictCount > 0);
+    const sampleCount = scanResult.decisions.filter((d) => d.sample === true).length;
     return {
       configSummary: {
         allowedProjects: config.allowedProjects || [],
@@ -322,12 +325,24 @@ export const globalPageResolver = makeResolver({
       },
       ingestState,
       totalDecisions: scanResult.decisions.length,
+      sampleCount,
       decisionsTruncated: scanResult.truncated,
       recentActivity,
       recentConflictChecks: recentConflictChecks.slice(0, 10),
       activeConflictChecksCount: conflictRows.length,
       lastEventAt: recentActivity[0]?.ts || null,
+      manualFlags,
     };
+  },
+
+  setChecklistFlag: async ({ payload }) => {
+    const key = typeof payload?.key === 'string' ? payload.key.trim() : '';
+    try {
+      const manualFlags = await setChecklistFlag(key, Boolean(payload?.value));
+      return { manualFlags };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Invalid checklist flag.' };
+    }
   },
 
   testDetection: async ({ payload }) => {

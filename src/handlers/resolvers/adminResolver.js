@@ -11,6 +11,7 @@ import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
 import { loadSampleDecisions, removeSampleDecisions } from '../../demo/sampleService.js';
 import { listActivity } from '../../store/activity.js';
+import { getChecklistFlags, setChecklistFlag } from '../../store/checklist.js';
 import { listAllDecisions, listAllDecisionsWithMeta } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
@@ -20,17 +21,19 @@ export const adminResolver = makeResolver({
   getAdminState: async () => {
     const timer = createTimer('resolver.admin.get');
     let spacesStatus = 'ok';
-    const [config, ingestState, projects, spaces, scanResult, recentActivity] = await Promise.all([
-      loadConfig(),
-      getIngestState(),
-      listProjects({ asUser: true }).catch(() => []),
-      listSpaces({ asUser: true }).catch(() => {
-        spacesStatus = 'unavailable';
-        return [];
-      }),
-      listAllDecisionsWithMeta({ maxItems: 500 }),
-      listActivity(5),
-    ]);
+    const [config, ingestState, projects, spaces, scanResult, recentActivity, manualFlags] =
+      await Promise.all([
+        loadConfig(),
+        getIngestState(),
+        listProjects({ asUser: true }).catch(() => []),
+        listSpaces({ asUser: true }).catch(() => {
+          spacesStatus = 'unavailable';
+          return [];
+        }),
+        listAllDecisionsWithMeta({ maxItems: 500 }),
+        listActivity(5),
+        getChecklistFlags(),
+      ]);
     const allDecisions = scanResult.decisions;
     const decisionsTruncated = scanResult.truncated;
 
@@ -67,7 +70,18 @@ export const adminResolver = makeResolver({
       decisionsTruncated,
       lastEventAt: recentActivity[0]?.ts || null,
       recentActivityCount: recentActivity.length,
+      manualFlags,
     };
+  },
+
+  setChecklistFlag: async ({ payload }) => {
+    const key = typeof payload?.key === 'string' ? payload.key.trim() : '';
+    try {
+      const manualFlags = await setChecklistFlag(key, Boolean(payload?.value));
+      return { manualFlags };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Invalid checklist flag.' };
+    }
   },
 
   loadSampleData: async ({ payload }) => {

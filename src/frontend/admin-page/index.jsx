@@ -113,6 +113,7 @@ function AdminPageApp() {
   const [decisionsTruncated, setDecisionsTruncated] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
   const [lastEventAt, setLastEventAt] = useState(null);
+  const [manualFlags, setManualFlags] = useState({});
   const [mcpInfo, setMcpInfo] = useState(null);
 
   const loadAdmin = useCallback(async ({ isRefresh = false } = {}) => {
@@ -163,6 +164,7 @@ function AdminPageApp() {
       setEligibleDecisions(res?.eligibleDecisions || 0);
       setDecisionsTruncated(Boolean(res?.decisionsTruncated));
       setLastEventAt(res?.lastEventAt || null);
+      setManualFlags(res?.manualFlags || {});
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Unable to load Precedent settings. Please retry.'
@@ -234,6 +236,18 @@ function AdminPageApp() {
       });
     } finally {
       setBackfilling(false);
+    }
+  };
+
+  const handleToggleChecklistFlag = async (key, value) => {
+    try {
+      const res = await invoke('setChecklistFlag', { key, value });
+      if (res?.manualFlags) setManualFlags(res.manualFlags);
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to update checklist.',
+      });
     }
   };
 
@@ -325,9 +339,13 @@ function AdminPageApp() {
         </SectionMessage>
 
         <SetupChecklist
+          surface="admin"
           allowedProjectsCount={selectedProjects.length}
           totalDecisions={totalDecisions}
+          sampleCount={sampleCount}
           graphConnected={Boolean(ingestState?.connectionId)}
+          manualFlags={manualFlags}
+          onToggleFlag={handleToggleChecklistFlag}
         />
 
         {loadError ? (
