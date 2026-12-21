@@ -108,7 +108,9 @@ function AdminPageApp() {
   const [decisionCounts, setDecisionCounts] = useState({});
   const [totalDecisions, setTotalDecisions] = useState(0);
   const [eligibleDecisions, setEligibleDecisions] = useState(0);
+  const [sampleCount, setSampleCount] = useState(0);
   const [decisionsTruncated, setDecisionsTruncated] = useState(false);
+  const [sampleBusy, setSampleBusy] = useState(false);
   const [lastEventAt, setLastEventAt] = useState(null);
 
   const loadAdmin = useCallback(async ({ isRefresh = false } = {}) => {
@@ -151,6 +153,7 @@ function AdminPageApp() {
       setIngestState(res?.ingestState || null);
       setDecisionCounts(res?.decisionCounts || {});
       setTotalDecisions(res?.totalDecisions || 0);
+      setSampleCount(res?.sampleCount || 0);
       setEligibleDecisions(res?.eligibleDecisions || 0);
       setDecisionsTruncated(Boolean(res?.decisionsTruncated));
       setLastEventAt(res?.lastEventAt || null);
@@ -225,6 +228,62 @@ function AdminPageApp() {
       });
     } finally {
       setBackfilling(false);
+    }
+  };
+
+  const handleLoadSamples = async () => {
+    const projectKey = selectedProjects[0]?.value || '';
+    if (!projectKey) {
+      setNotice({
+        appearance: 'warning',
+        text: 'Select and save an allow-listed Jira project before loading sample data.',
+      });
+      return;
+    }
+    setSampleBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('loadSampleData', { projectKey });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({
+        appearance: 'success',
+        text: `Loaded ${res.created || 0} new [Sample] decision(s) into ${res.projectKey}. Samples are never synced to Teamwork Graph.`,
+      });
+      await loadAdmin({ isRefresh: true });
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to load sample data.',
+      });
+    } finally {
+      setSampleBusy(false);
+    }
+  };
+
+  const handleRemoveSamples = async () => {
+    setSampleBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('removeSampleData');
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({
+        appearance: 'information',
+        text: `Removed ${res.removed || 0} [Sample] decision(s). Real decisions were untouched.`,
+      });
+      await loadAdmin({ isRefresh: true });
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to remove sample data.',
+      });
+    } finally {
+      setSampleBusy(false);
     }
   };
 
@@ -472,6 +531,33 @@ function AdminPageApp() {
                 {refreshing ? 'Refreshing…' : 'Refresh diagnostics'}
               </Button>
             </Inline>
+
+            <Box xcss={dividerRow}>
+              <Stack space="space.100">
+                <Text size="small" color="color.text.subtle">
+                  Need to explore with realistic records? Load 10 generic engineering decisions
+                  prefixed <Text as="strong">[Sample]</Text>. They stay out of Teamwork Graph and
+                  can be removed in one click. ({sampleCount} currently loaded.)
+                </Text>
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Button
+                    isDisabled={sampleBusy || Boolean(loadError) || selectedProjects.length === 0}
+                    onClick={handleLoadSamples}
+                  >
+                    {sampleBusy ? 'Working…' : 'Load sample data'}
+                  </Button>
+                  {sampleCount > 0 ? (
+                    <Button
+                      appearance="subtle"
+                      isDisabled={sampleBusy}
+                      onClick={handleRemoveSamples}
+                    >
+                      Remove sample data ({sampleCount})
+                    </Button>
+                  ) : null}
+                </Inline>
+              </Stack>
+            </Box>
           </Stack>
         </Box>
       </Stack>

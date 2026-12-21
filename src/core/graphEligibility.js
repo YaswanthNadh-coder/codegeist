@@ -19,6 +19,7 @@ export const GRAPH_STATUSES = new Set(['accepted', 'superseded', 'reversed']);
  */
 export function isGraphEligible(decision, config) {
   if (!decision || !config?.graphIngestion) return false;
+  if (decision.sample === true) return false;
   if (!GRAPH_STATUSES.has(decision.status)) return false;
 
   const projectOk = Boolean(

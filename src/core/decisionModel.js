@@ -69,6 +69,7 @@ export const VALID_DETECTIONS = /** @type {const} */ (['heuristic', 'agent', 'ma
  * @property {{ ingested: boolean, lastSeq?: number }} graph
  * @property {string} createdAt
  * @property {string} updatedAt
+ * @property {boolean} [sample]
  */
 
 /**
@@ -199,5 +200,6 @@ export function createDecisionRecord(input, seq = 1) {
     },
     createdAt: input.createdAt || now,
     updatedAt: input.updatedAt || now,
+    ...(input.sample ? { sample: true } : {}),
   };
 }

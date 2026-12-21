@@ -7,6 +7,7 @@ import { loadConfig, saveConfig } from '../../core/config.js';
 import { computeRemovalsOnConfigChange, isGraphEligible } from '../../core/graphEligibility.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
+import { loadSampleDecisions, removeSampleDecisions } from '../../demo/sampleService.js';
 import { listActivity } from '../../store/activity.js';
 import { listAllDecisions, listAllDecisionsWithMeta } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
@@ -34,8 +35,10 @@ export const adminResolver = makeResolver({
     /** @type {Record<string, number>} */
     const decisionCounts = { accepted: 0, proposed: 0, superseded: 0, reversed: 0, dismissed: 0 };
     let eligibleDecisions = 0;
+    let sampleCount = 0;
     for (const d of allDecisions) {
       decisionCounts[d.status] = (decisionCounts[d.status] || 0) + 1;
+      if (d.sample === true) sampleCount += 1;
       if (isGraphEligible(d, config)) eligibleDecisions += 1;
     }
 
@@ -57,11 +60,20 @@ export const adminResolver = makeResolver({
       spacesStatus,
       decisionCounts,
       totalDecisions: allDecisions.length,
+      sampleCount,
       eligibleDecisions,
       decisionsTruncated,
       lastEventAt: recentActivity[0]?.ts || null,
       recentActivityCount: recentActivity.length,
     };
+  },
+
+  loadSampleData: async ({ payload }) => {
+    return loadSampleDecisions(payload?.projectKey || '');
+  },
+
+  removeSampleData: async () => {
+    return removeSampleDecisions();
   },
 
   saveAdminConfig: async ({ payload }) => {

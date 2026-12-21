@@ -351,6 +351,43 @@ export async function searchDecisions({ query = '', projectKey, status, limit = 
 }
 
 /**
+ * Removes `decisionId` from an array index stored at `indexKey`.
+ *
+ * @param {string} indexKey
+ * @param {string} decisionId
+ */
+export async function removeFromIndex(indexKey, decisionId) {
+  const existing = /** @type {string[] | undefined} */ (await kvs.get(indexKey));
+  if (!Array.isArray(existing) || !existing.includes(decisionId)) return;
+  const next = existing.filter((id) => id !== decisionId);
+  await kvs.set(indexKey, next);
+}
+
+/**
+ * Deletes a stored decision record and removes its entries from project, issue, and source indexes.
+ *
+ * @param {string} id
+ * @returns {Promise<boolean>} true if the record existed and was deleted
+ */
+export async function deleteDecision(id) {
+  if (!id) return false;
+  const current = await getDecision(id);
+  if (!current) return false;
+
+  await kvs.delete(`${DEC_PREFIX}${id}`);
+  const dedupeKey = buildSourceDedupeKey(current.source || {}, current.title || '');
+  await kvs.delete(`${SRC_IDX_PREFIX}${dedupeKey}`);
+
+  if (current.scope?.projectKey) {
+    await removeFromIndex(`${PROJ_IDX_PREFIX}${current.scope.projectKey}`, id);
+  }
+  for (const issueKey of current.relatedIssueKeys || []) {
+    await removeFromIndex(`${ISSUE_IDX_PREFIX}${issueKey}`, id);
+  }
+  return true;
+}
+
+/**
  * Marks a decision as superseded by another decision.
  *
  * @param {{ decisionId: string, newDecisionId: string }} params

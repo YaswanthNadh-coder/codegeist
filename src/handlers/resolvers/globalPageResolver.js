@@ -7,6 +7,7 @@ import { loadConfig } from '../../core/config.js';
 import { extractDecision, scoreDecisionText } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
+import { loadSampleDecisions } from '../../demo/sampleService.js';
 import { listActivity, recordActivity } from '../../store/activity.js';
 import {
   createOrMergeDecision,
@@ -66,10 +67,12 @@ export const globalPageResolver = makeResolver({
     const statusCounts = { accepted: 0, proposed: 0, superseded: 0, reversed: 0, dismissed: 0 };
     let withRationale = 0;
     let graphSynced = 0;
+    let sampleCount = 0;
     for (const d of projectScoped) {
       statusCounts[d.status] = (statusCounts[d.status] || 0) + 1;
       if (d.rationale && d.rationale.trim()) withRationale += 1;
       if (d.graph?.ingested === true) graphSynced += 1;
+      if (d.sample === true) sampleCount += 1;
     }
 
     const conflictsCaught = conflictChecks
@@ -103,9 +106,15 @@ export const globalPageResolver = makeResolver({
       projects,
       statusCounts,
       impactMetrics,
+      sampleCount,
+      allowedProjects: config.allowedProjects || [],
       allowedProjectsCount: config.allowedProjects?.length || 0,
       truncated,
     };
+  },
+
+  loadSampleData: async ({ payload }) => {
+    return loadSampleDecisions(payload?.projectKey || '');
   },
 
   acceptDecision: async ({ payload }) => {

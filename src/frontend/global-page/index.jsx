@@ -168,6 +168,7 @@ function DecisionLedgerApp() {
     graphSynced: 0,
     conflictsCaught: 0,
   });
+  const [allowedProjects, setAllowedProjects] = useState([]);
   const [allowedProjectsCount, setAllowedProjectsCount] = useState(0);
   const [truncated, setTruncated] = useState(false);
 
@@ -220,6 +221,7 @@ function DecisionLedgerApp() {
         setProjects(res?.projects || []);
         setStatusCounts(res?.statusCounts || {});
         if (res?.impactMetrics) setImpactMetrics(res.impactMetrics);
+        setAllowedProjects(res?.allowedProjects || []);
         setAllowedProjectsCount(res?.allowedProjectsCount ?? 0);
         setTruncated(Boolean(res?.truncated));
         setPage(1);
@@ -379,6 +381,32 @@ function DecisionLedgerApp() {
         text: err instanceof Error ? err.message : 'Failed to record decision.',
       });
       return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLoadSampleData = async () => {
+    const targetProject = projectOpt?.value || allowedProjects[0] || '';
+    if (!targetProject) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('loadSampleData', { projectKey: targetProject });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({
+        appearance: 'success',
+        text: `Loaded ${res.created || 0} [Sample] decision(s) into ${res.projectKey}. Samples are never synced to Teamwork Graph.`,
+      });
+      await loadDecisions({ isRefresh: true });
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to load sample data.',
+      });
     } finally {
       setBusy(false);
     }
@@ -778,10 +806,15 @@ function DecisionLedgerApp() {
                         Allow-list a project in Precedent settings, then post a comment starting
                         with /decision or record your first decision right here.
                       </Text>
-                      <Inline space="space.100" alignBlock="center">
+                      <Inline space="space.100" alignBlock="center" shouldWrap>
                         <Button appearance="primary" onClick={() => setIsRecordOpen(true)}>
                           Record decision
                         </Button>
+                        {allowedProjectsCount > 0 ? (
+                          <Button isDisabled={busy} onClick={handleLoadSampleData}>
+                            Load sample data
+                          </Button>
+                        ) : null}
                         <Button onClick={() => setSelectedTab(2)}>View setup checklist</Button>
                       </Inline>
                     </Stack>
