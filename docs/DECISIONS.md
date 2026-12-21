@@ -108,3 +108,17 @@
   - *After*: Added `precedent:last-seen:v1` independent of the 25-event ring buffer, `onConnectionChange` activity logging, and 4-row Triggers status table + diagnosis message in `HealthPanel.jsx`. Kept `resource:app-icons;*.svg` icons per verified Atlassian docs (zero egress). `npm run check` **22/22 files, 127/127 tests passed**.
 - **T0-6 — Release Hygiene**:
   - Updated `app.rovo.tag` to `decision` (8/8 chars), added MIT `LICENSE`, `CHANGELOG.md`, `docs/HUMAN_TODO.md`, updated `README.md`, `marketplace/listing.md`, `docs/SUBMISSION.md`, `docs/JUDGE_INSTRUCTIONS.md`, bumped `package.json` to `1.0.0`.
+
+## Phase 3 — Tier 1 Verification Log (21 Dec 2026)
+- **T1-1 (`18dc21c`) — Persisted Conflicts Store & Ledger Conflicts Tab**:
+  - *Before*: `test/unit/openConflicts.test.js` **failed 1/1**.
+  - *After*: Added `src/store/conflicts.js` (`conflict:<ISSUE_KEY>:<decisionId>`), wired `jiraIssueChanged.js`, `issuePanelResolver.js`, and `globalPageResolver.js` (`listConflicts` checking both issue and decision visibility, `confirmConflict`, `dismissConflict`, `impactMetrics.conflictsCaught`), plus `ConflictsPanel.jsx` and the **Conflicts** tab (index `2`). `npm run check` **23/23 files, 128/128 tests passed**.
+- **T1-2 (`bd5c654`) — Review Queue Cues/Snippet, Edit-Before-Accept, Reject Reason & Bulk Review**:
+  - *Before*: `test/unit/reviewQueue.test.js` **failed 1/1**.
+  - *After*: Added `cues`, `snippet` (<=200 chars), and `dismissReason` (<=300 chars) in `decisionModel.js`; populated `cues`/`snippet` across all 4 triggers; upgraded `acceptDecision`/`dismissDecision` and added `bulkReviewDecisions` (max 25, per-item `canUserViewDecision()`); added `ReviewQueuePanel.jsx` and edit/reject modals in `global-page/index.jsx`; displayed cues, snippet, and dismissal reason in `DecisionDetailModal.jsx`. `npm run check` **24/24 files, 129/129 tests passed**.
+- **T1-3 (`cf3b5a8`) — Agent/MCP Safety, 50 KB Caps & Prompt Pack**:
+  - *Before*: `test/unit/agentSafety.test.js` **failed 2/2**.
+  - *After*: Added `src/utils/actionResult.js` (`capActionResult` <=50 KB with `truncated: true`; `actionError` without stack traces) across all 8 action handlers; `actions/recordDecision.js` defaults to `proposed`, ignores `confirmed` over MCP (`isMcpInvocation`), and accepts only when `!isMcp && args.confirmed === true`; updated `manifest.yml` (`confirmed: boolean` input on `record-decision`, `>-` block-scalar action descriptions), `resources/agent/prompts/decision-historian.txt`, and `docs/AGENT_TEST_PROMPTS.md` (8 prompts). `npm run check` **25/25 files, 131/131 tests passed**.
+- **T1-4 (`61f317b`) — UI Polish Pass (Relative Timestamps, Resolved Deciders, Row Click)**:
+  - *Before*: `test/unit/format.test.js` **failed 1/1** (`Cannot find module '../../src/utils/format.js'`).
+  - *After*: Added `src/utils/format.js` (`formatRelative`, `displayNameOrFallback`); enriched `globalPageResolver.listDecisions` with `deciderNames` via `getUserDisplayNames`; replaced `<User accountId={...} />` in `DecisionDetailModal.jsx` with resolved name lozenges (`Unknown user` fallback); added `formatRelative` + `<Tooltip content={fullIso}>` across `global-page/index.jsx`, `HealthPanel.jsx`, `ConflictsPanel.jsx`, `ReviewQueuePanel.jsx`, and `DecisionDetailModal.jsx`; made Ledger decision titles clickable via `<Pressable>` to open `DecisionDetailModal`; removed duplicate `Refresh` button inside `HealthPanel.jsx`. `npm run check` **26/26 files, 132/132 tests passed**.

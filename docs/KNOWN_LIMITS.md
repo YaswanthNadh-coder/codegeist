@@ -5,7 +5,7 @@
    - **Mitigation**: `test/unit/manifestWiring.test.js` runs `@forge/manifest`'s official `validate(false, 'manifest.yml')` schema/resource/skill validator directly inside `npm test`. Run `forge lint` and `forge deploy` from Node `>=24.22.1` or `22.23.4+`.
 
 2. **`app.rovo` Manifest Metadata Block**:
-   - `app.rovo` (`tag: preced`, `description`, `keywords: [decisions, adr, context]`) is now added to `manifest.yml` and passes live `forge lint` (`@forge/cli@16.2.0`) with **No issues found**.
+   - `app.rovo` (`tag: decision`, `description`, `keywords: [decisions, adr, context]`) is now added to `manifest.yml` and passes live `forge lint` (`@forge/cli@16.2.0`) with **No issues found**.
    - Local npm `@forge/manifest@13.10.0` (and `13.11.0`) JSON schema still lags behind Atlassian's live schema (`app should NOT have additional property 'rovo'`), so `test/unit/manifestWiring.test.js` explicitly validates `app.rovo` field bounds while filtering only that exact stale schema message. Remove the filter once `@forge/manifest` includes `AppSchema.properties.rovo`.
 
 3. **Teamwork Graph Permission Model (`replicatesPermissions: false`)**:
@@ -33,5 +33,5 @@
 10. **Sample Data Isolation**:
     - The 10 `[Sample]` decisions loaded via **Load sample data** set `sample: true` and are strictly excluded from Teamwork Graph ingestion (`isGraphEligible` returns `false`), even when `accepted` and in an allow-listed project.
 
-11. **Tier 1 / Tier 2 Scope**:
-    - Open Conflicts cross-project persisted tab (`T1-1`), Review queue bulk/edit-before-accept (`T1-2`), Agent/MCP `proposed`-default gating (`T1-3`), and Tier 2 items (dashboard gadget, Confluence Publish as ADR, byline, Bitbucket, TWG query consumer) are tracked as follow-on enhancements after Tier 0 deployment.
+11. **Tier 2 Deferred Scope**:
+    - Tier 0 (`T0-1`..`T0-6`) and Tier 1 (`T1-1`..`T1-4`) are implemented. Tier 2 items (Jira dashboard gadget, Confluence "Publish as ADR", content byline, Bitbucket integration, and Teamwork Graph query consumer) remain deferred because they introduce new manifest scopes/modules requiring reinstall and admin re-consent.

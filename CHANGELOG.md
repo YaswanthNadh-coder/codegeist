@@ -11,6 +11,10 @@ All notable changes to Precedent are documented in this file.
 - **Connector Activity & Per-Source Trigger Health (T0-5)**: `lastSeenBySource` KVS key independent of the 25-event ring buffer, `onConnectionChange` activity logging, and a 4-row Triggers status table with diagnosis copy.
 - **Decision Ledger Review Queue & Health**: Dedicated **Review queue** tab with `acceptDecision`, **Activity & Health** tab, **Test detection** sandbox, top impact metrics, **Record decision** modal, and **Decision Detail Modal**.
 - **Release Hygiene (T0-6)**: Meaningful `app.rovo.tag: decision` (8/8 chars), MIT `LICENSE`, `docs/HUMAN_TODO.md`, updated `README.md`, `marketplace/listing.md`, and docs.
+- **Persisted Conflicts Tab (T1-1)**: `conflict:<ISSUE_KEY>:<decisionId>` KVS store, permission-filtered `listConflicts` / `confirmConflict` / `dismissConflict` resolvers, and the **Conflicts** tab in Decision Ledger.
+- **Upgraded Review Queue (T1-2)**: Matched detection `cues`, source `snippet`, `dismissReason`, edit-before-accept modal, reject-with-reason modal, and bulk review (max 25 per batch).
+- **Agent & MCP Safety (T1-3)**: `recordDecision` defaults to `proposed` (always `proposed` over MCP), 50 KB action output capping with structured `{ error, hint }` errors, sharpened action descriptions in `manifest.yml`, and `docs/AGENT_TEST_PROMPTS.md`.
+- **UI Polish (T1-4)**: `formatRelative` timestamps with ISO `<Tooltip>` across Ledger tabs, resolved `deciderNames` replacing raw `accountId` `<User>` rendering in `DecisionDetailModal`, clickable decision titles (`<Pressable>`), and removal of the duplicate `Refresh` button in `HealthPanel`.
 
 ### Fixed
 - Resolved Forge CJS/ESM webpack interop crash (`resolver_out_namespaceObject is not a constructor`) by switching to named `makeResolver({...})` and named `@forge/api` imports (`asApp`, `asUser`, `route`).
