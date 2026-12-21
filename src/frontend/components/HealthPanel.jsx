@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   Box,
   Button,
@@ -24,16 +25,16 @@ const tableContainer = xcss({
 const tableHeaderRow = xcss({
   backgroundColor: 'elevation.surface.sunken',
   paddingInline: 'space.200',
-  paddingBlock: 'space.125',
+  paddingBlock: 'space.150',
   borderBottomColor: 'color.border',
   borderBottomWidth: 'border.width',
   borderBottomStyle: 'solid',
 });
 
-const rowBase = xcss({ paddingInline: 'space.200', paddingBlock: 'space.125' });
+const rowBase = xcss({ paddingInline: 'space.200', paddingBlock: 'space.150' });
 const rowBordered = xcss({
   paddingInline: 'space.200',
-  paddingBlock: 'space.125',
+  paddingBlock: 'space.150',
   borderTopColor: 'color.border',
   borderTopWidth: 'border.width',
   borderTopStyle: 'solid',
@@ -102,7 +103,7 @@ export function HealthPanel({ health, loading, error, onRefresh }) {
         graphConnected={Boolean(health?.ingestState?.connectionId)}
       />
 
-      <Stack space="space.125">
+      <Stack space="space.150">
         <Inline space="space.150" alignBlock="center" spread="space-between" shouldWrap>
           <Stack space="space.025">
             <Heading as="h3" size="small">
@@ -193,7 +194,7 @@ export function HealthPanel({ health, loading, error, onRefresh }) {
       </Stack>
 
       {conflictChecks.length > 0 ? (
-        <Stack space="space.125">
+        <Stack space="space.150">
           <Heading as="h3" size="small">
             Recent conflict checks
           </Heading>

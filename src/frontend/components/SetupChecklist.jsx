@@ -1,3 +1,4 @@
+import React from 'react';
 import { Box, Heading, Inline, Lozenge, Stack, Text, xcss } from '@forge/react';
 
 const cardStyle = xcss({
@@ -10,7 +11,7 @@ const cardStyle = xcss({
 });
 
 const rowDivider = xcss({
-  paddingBlockStart: 'space.125',
+  paddingBlockStart: 'space.150',
   borderTopColor: 'color.border',
   borderTopWidth: 'border.width',
   borderTopStyle: 'solid',
@@ -107,7 +108,7 @@ export function SetupChecklist({
             {requiredDone}/{requiredTotal} required complete
           </Lozenge>
         </Inline>
-        <Stack space="space.125">
+        <Stack space="space.150">
           {steps.map((step, idx) => (
             <ChecklistRow
               key={step.title}

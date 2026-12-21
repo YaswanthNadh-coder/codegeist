@@ -1,3 +1,4 @@
+import React from 'react';
 import { Badge, Box, Heading, Inline, Link, Stack, Text, xcss } from '@forge/react';
 
 const containerStyle = xcss({

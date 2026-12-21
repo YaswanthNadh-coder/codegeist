@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Button,
   HelperMessage,
@@ -42,9 +42,14 @@ export function DecisionForm({
   onClose,
   onSubmit,
 }) {
-  const projectOptions = projects.map((p) => ({ label: p, value: p }));
-  const initialProjectOpt =
-    projectOptions.find((o) => o.value === defaultProjectKey) || projectOptions[0] || null;
+  const projectOptions = useMemo(
+    () => projects.map((p) => ({ label: p, value: p })),
+    [projects]
+  );
+  const initialProjectOpt = useMemo(
+    () => projectOptions.find((o) => o.value === defaultProjectKey) || projectOptions[0] || null,
+    [projectOptions, defaultProjectKey]
+  );
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -56,12 +61,10 @@ export function DecisionForm({
   useEffect(() => {
     if (!isOpen) {
       setError('');
-    } else if (projects.length > 0 && !projectOption) {
-      setProjectOption(
-        projectOptions.find((o) => o.value === defaultProjectKey) || projectOptions[0]
-      );
+    } else if (projectOptions.length > 0 && !projectOption) {
+      setProjectOption(initialProjectOpt);
     }
-  }, [isOpen, defaultProjectKey, projectOption, projectOptions, projects.length]);
+  }, [isOpen, initialProjectOpt, projectOption, projectOptions.length]);
 
   const resetFields = () => {
     setTitle('');

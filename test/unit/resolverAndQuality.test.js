@@ -101,6 +101,22 @@ describe('CJS/ESM Forge SDK import safety', () => {
       expect(content).not.toMatch(/import\s+api\b[^'"]*from\s+'@forge\/api'/);
     }
   });
+
+  it('imports React in every frontend .jsx file and avoids invalid space.125 tokens', () => {
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return entry.name.endsWith('.jsx') ? [full] : [];
+      });
+    const jsxFiles = walk(path.join(ROOT, 'src', 'frontend'));
+    expect(jsxFiles.length).toBeGreaterThanOrEqual(10);
+    for (const file of jsxFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content, `${file} must import React`).toMatch(/import\s+React\b[^'"]*from\s+'react'/);
+      expect(content, `${file} contains invalid space.125 token`).not.toContain('space.125');
+    }
+  });
 });
 
 describe('Detection and conflict precision regressions', () => {

@@ -1,3 +1,4 @@
+import React from 'react';
 import { Lozenge } from '@forge/react';
 
 const STATUS_META = {
