@@ -48,20 +48,31 @@ export function conflictRecordId(issueKey, decisionId) {
  */
 export async function listConflictRecords({ projectKey, status, limit = 200 } = {}) {
   const proj = projectKey ? projectKey.trim().toUpperCase() : '';
-  const res = await kvs
-    .query()
-    .where('key', WhereConditions.beginsWith(CONFLICT_PREFIX))
-    .limit(200)
-    .getMany();
+  const maxScan = Math.max(100, Math.min(200, Number(limit) || 200));
+  /** @type {ConflictRecord[]} */
+  const collected = [];
+  let cursor;
 
-  return (res.results || [])
-    .map((r) => /** @type {ConflictRecord} */ (r.value))
-    .filter((rec) => {
-      if (!rec || !rec.id) return false;
-      if (proj && rec.projectKey !== proj) return false;
-      if (status && rec.status !== status) return false;
-      return true;
-    })
+  do {
+    let q = kvs
+      .query()
+      .where('key', WhereConditions.beginsWith(CONFLICT_PREFIX))
+      .limit(100);
+    if (cursor) {
+      q = q.cursor(cursor);
+    }
+    const res = await q.getMany();
+    for (const r of res.results || []) {
+      const rec = /** @type {ConflictRecord} */ (r.value);
+      if (!rec || !rec.id) continue;
+      if (proj && rec.projectKey !== proj) continue;
+      if (status && rec.status !== status) continue;
+      collected.push(rec);
+    }
+    cursor = collected.length < maxScan ? res.nextCursor : undefined;
+  } while (cursor);
+
+  return collected
     .sort((a, b) => String(b.updatedAt || b.detectedAt || '').localeCompare(String(a.updatedAt || a.detectedAt || '')))
     .slice(0, limit);
 }

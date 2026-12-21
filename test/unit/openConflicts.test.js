@@ -24,7 +24,12 @@ vi.mock('@forge/kvs', () => ({
           prefix = c?.value ?? '';
           return q;
         },
-        limit: () => q,
+        limit: (n) => {
+          if (typeof n === 'number' && n > 100) {
+            throw new Error(`Limit for list query should be below 100, instead received ${n}`);
+          }
+          return q;
+        },
         cursor: () => q,
         getMany: async () => ({
           results: [...kvsStore.entries()]

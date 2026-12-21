@@ -126,3 +126,8 @@
 ## Multi-App Compatibility Fix (22 Dec 2026)
 - Live testing on `one-atlas-f7b8c.atlassian.net` exposed split KVS storage between separate Jira (`b13ba0aa-...`, 1 accepted decision, `get_work_briefing` returned `conflictsCount: 1`) and Confluence (`e8acb34e-...`, 0 decisions) installations, duplicate `Decision Historian` cards, duplicate Connected apps rows, and MCP `check-decision-conflicts` returning `0` conflicts.
 - Added `app.compatibility: { jira: { required: true }, confluence: { required: false } }` to `manifest.yml` plus a regression test in `test/unit/manifestWiring.test.js` so Jira and Confluence share a single site installation, single KVS store, single Rovo agent, and single MCP endpoint.
+
+## KVS Conflict Query Limit Fix (22 Dec 2026)
+- Live testing of **Decision Ledger → Conflicts** on `one-atlas-f7b8c.atlassian.net` threw `Limit for list query should be below 100, instead received 200` from `src/store/conflicts.js:54` (`@forge/kvs` enforces `limit <= 100` per query call).
+- *Before*: Added `n > 100` guard in `test/unit/openConflicts.test.js` mock; failed 1/1 with the exact runtime error.
+- *After*: Replaced `.limit(200)` with cursor-paginated `.limit(100)` calls in `listConflictRecords()` (`src/store/conflicts.js`); audited all other `.limit(` calls in `src/` (all already `100`).
