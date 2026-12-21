@@ -23,6 +23,8 @@ import {
 } from '../../store/decisions.js';
 import { dismissConflict, listRecentConflictChecks } from '../../store/dismissals.js';
 import { getIngestState } from '../../store/ingestState.js';
+import { getUserDisplayNames } from '../../integrations/jira.js';
+import { displayNameOrFallback } from '../../utils/format.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
 
@@ -81,13 +83,33 @@ export const globalPageResolver = makeResolver({
 
     const conflictsCaught = conflictRecords.length;
 
-    const filtered = (status ? projectScoped.filter((d) => d.status === status) : projectScoped)
-      .slice(0, 150)
-      .map((d) => ({
-        ...d,
-        supersedesTitle: d.supersedes ? titleById.get(d.supersedes) || null : null,
-        supersededByTitle: d.supersededBy ? titleById.get(d.supersededBy) || null : null,
-      }));
+    const filteredSlice = (status ? projectScoped.filter((d) => d.status === status) : projectScoped).slice(
+      0,
+      150
+    );
+
+    const allAccountIds = [
+      ...new Set(
+        filteredSlice.flatMap((d) => (Array.isArray(d.decidedBy) ? d.decidedBy : [])).filter(Boolean)
+      ),
+    ];
+    let nameMap = new Map();
+    if (allAccountIds.length > 0) {
+      try {
+        nameMap = await getUserDisplayNames(allAccountIds);
+      } catch {
+        nameMap = new Map();
+      }
+    }
+
+    const filtered = filteredSlice.map((d) => ({
+      ...d,
+      supersedesTitle: d.supersedes ? titleById.get(d.supersedes) || null : null,
+      supersededByTitle: d.supersededBy ? titleById.get(d.supersededBy) || null : null,
+      deciderNames: (Array.isArray(d.decidedBy) ? d.decidedBy : []).map((id) =>
+        displayNameOrFallback(nameMap.get(id), id)
+      ),
+    }));
 
     const impactMetrics = {
       total: projectScoped.length,

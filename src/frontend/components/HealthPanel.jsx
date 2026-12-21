@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Box,
-  Button,
   Heading,
   Inline,
   Lozenge,
@@ -9,8 +8,10 @@ import {
   Spinner,
   Stack,
   Text,
+  Tooltip,
   xcss,
 } from '@forge/react';
+import { formatRelative } from '../../utils/format.js';
 import { SetupChecklist } from './SetupChecklist.jsx';
 
 const tableContainer = xcss({
@@ -59,10 +60,22 @@ const OUTCOME_APPEARANCE = {
   error: 'removed',
 };
 
-function formatTime(iso) {
-  if (!iso) return '—';
-  const s = String(iso);
-  return `${s.slice(5, 10)} ${s.slice(11, 16)} UTC`;
+function TimestampCell({ iso }) {
+  if (!iso) {
+    return (
+      <Text size="small" color="color.text.subtle">
+        —
+      </Text>
+    );
+  }
+  const full = String(iso);
+  return (
+    <Tooltip content={full}>
+      <Text size="small" color="color.text.subtle">
+        {formatRelative(full)}
+      </Text>
+    </Tooltip>
+  );
 }
 
 /**
@@ -72,10 +85,10 @@ function formatTime(iso) {
  *   health: Record<string, any> | null,
  *   loading: boolean,
  *   error: string,
- *   onRefresh: () => void
+ *   onToggleFlag: (key: string, value: boolean) => void
  * }} props
  */
-export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag }) {
+export function HealthPanel({ health, loading, error, onToggleFlag }) {
   if (loading && !health) {
     return (
       <Inline space="space.150" alignBlock="center">
@@ -156,9 +169,7 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
                   </Text>
                 </Box>
                 <Box xcss={colNote}>
-                  <Text size="small" color="color.text.subtle">
-                    {formatTime(tr.ts)}
-                  </Text>
+                  <TimestampCell iso={tr.ts} />
                 </Box>
                 <Box xcss={colOutcome}>
                   <Lozenge appearance={tr.ts ? 'success' : 'default'}>
@@ -172,20 +183,15 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
       </Stack>
 
       <Stack space="space.150">
-        <Inline space="space.150" alignBlock="center" spread="space-between" shouldWrap>
-          <Stack space="space.025">
-            <Heading as="h3" size="small">
-              Recent activity
-            </Heading>
-            <Text size="small" color="color.text.subtle">
-              Last 20 trigger and decision events. Confirm triggers fire here after posting a Jira
-              comment.
-            </Text>
-          </Stack>
-          <Button iconBefore="refresh" isDisabled={loading} onClick={onRefresh}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </Inline>
+        <Stack space="space.025">
+          <Heading as="h3" size="small">
+            Recent activity
+          </Heading>
+          <Text size="small" color="color.text.subtle">
+            Last 20 trigger and decision events. Use Refresh above to check for newly arrived
+            trigger events.
+          </Text>
+        </Stack>
 
         {events.length > 0 ? (
           <Box xcss={tableContainer}>
@@ -222,9 +228,7 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
               <Box key={ev.id} xcss={idx === 0 ? rowBase : rowBordered}>
                 <Inline space="space.150" alignBlock="center">
                   <Box xcss={colTime}>
-                    <Text size="small" color="color.text.subtle">
-                      {formatTime(ev.ts)}
-                    </Text>
+                    <TimestampCell iso={ev.ts} />
                   </Box>
                   <Box xcss={colType}>
                     <Text size="small" weight="semibold">
@@ -290,9 +294,7 @@ export function HealthPanel({ health, loading, error, onRefresh, onToggleFlag })
               <Box key={cc.issueKey} xcss={idx === 0 ? rowBase : rowBordered}>
                 <Inline space="space.150" alignBlock="center">
                   <Box xcss={colTime}>
-                    <Text size="small" color="color.text.subtle">
-                      {formatTime(cc.checkedAt)}
-                    </Text>
+                    <TimestampCell iso={cc.checkedAt} />
                   </Box>
                   <Box xcss={colSource}>
                     <Text size="small" weight="semibold">

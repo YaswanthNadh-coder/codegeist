@@ -17,6 +17,7 @@ import ForgeReconciler, {
   ModalTitle,
   ModalTransition,
   Pagination,
+  Pressable,
   SectionMessage,
   SectionMessageAction,
   Select,
@@ -33,6 +34,7 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import emptyDecisionsIllustration from '../assets/empty-decisions.svg';
+import { formatRelative } from '../../utils/format.js';
 import { ConflictsPanel } from '../components/ConflictsPanel.jsx';
 import { ConflictTester } from '../components/ConflictTester.jsx';
 import { DecisionDetailModal } from '../components/DecisionDetailModal.jsx';
@@ -120,6 +122,15 @@ const stateBox = xcss({
 });
 
 const emptyInnerWrap = xcss({ maxWidth: '460px', marginInline: 'auto' });
+
+const titleTrigger = xcss({
+  display: 'block',
+  width: '100%',
+  textAlign: 'left',
+  padding: 'space.0',
+  backgroundColor: 'color.background.neutral.subtle',
+  borderRadius: 'radius.small',
+});
 
 function formatSourceLabel(source) {
   if (!source) return 'Manual';
@@ -828,7 +839,14 @@ function DecisionLedgerApp() {
                           <Inline space="space.150" alignBlock="center">
                             <Box xcss={colDecision}>
                               <Stack space="space.025">
-                                <Text weight="semibold">{d.title}</Text>
+                                <Pressable
+                                  xcss={titleTrigger}
+                                  onClick={() => setDetailTarget(d)}
+                                >
+                                  <Text weight="semibold" align="start">
+                                    {d.title}
+                                  </Text>
+                                </Pressable>
                                 <Text size="small" color="color.text.subtle" maxLines={2}>
                                   {d.summary}
                                 </Text>
@@ -854,9 +872,17 @@ function DecisionLedgerApp() {
                               )}
                             </Box>
                             <Box xcss={colDate}>
-                              <Text size="small" color="color.text.subtle">
-                                {d.decidedAt ? String(d.decidedAt).slice(0, 10) : '—'}
-                              </Text>
+                              {d.decidedAt ? (
+                                <Tooltip content={String(d.decidedAt)}>
+                                  <Text size="small" color="color.text.subtle">
+                                    {formatRelative(String(d.decidedAt))}
+                                  </Text>
+                                </Tooltip>
+                              ) : (
+                                <Text size="small" color="color.text.subtle">
+                                  —
+                                </Text>
+                              )}
                             </Box>
                             <Box xcss={colActions}>
                               <Inline space="space.050" alignInline="end" alignBlock="center">
@@ -1003,7 +1029,6 @@ function DecisionLedgerApp() {
               health={health}
               loading={healthLoading}
               error={healthError}
-              onRefresh={loadHealth}
               onToggleFlag={handleToggleChecklistFlag}
             />
           </Box>

@@ -17,9 +17,10 @@ import {
   Tag,
   TagGroup,
   Text,
-  User,
+  Tooltip,
   xcss,
 } from '@forge/react';
+import { formatRelative } from '../../utils/format.js';
 import { StatusLozenge } from './StatusLozenge.jsx';
 
 const metaBox = xcss({
@@ -140,9 +141,13 @@ export function DecisionDetailModal({
                   <Text size="small" color="color.text.subtle">
                     Recorded date
                   </Text>
-                  <Text size="small">
-                    {decision.decidedAt ? String(decision.decidedAt).slice(0, 10) : '—'}
-                  </Text>
+                  {decision.decidedAt ? (
+                    <Tooltip content={String(decision.decidedAt)}>
+                      <Text size="small">{formatRelative(String(decision.decidedAt))}</Text>
+                    </Tooltip>
+                  ) : (
+                    <Text size="small">—</Text>
+                  )}
                 </Inline>
 
                 {decision.source?.url ? (
@@ -189,15 +194,18 @@ export function DecisionDetailModal({
               </Stack>
             </Box>
 
-            {decision.decidedBy?.length ? (
+            {decision.decidedBy?.length || decision.deciderNames?.length ? (
               <Box xcss={sectionDivider}>
                 <Stack space="space.075">
                   <Heading as="h4" size="xxsmall">
                     Decided by
                   </Heading>
-                  <Inline space="space.150" alignBlock="center" shouldWrap>
-                    {decision.decidedBy.map((accountId) => (
-                      <User key={accountId} accountId={accountId} />
+                  <Inline space="space.100" alignBlock="center" shouldWrap>
+                    {(decision.deciderNames?.length
+                      ? decision.deciderNames
+                      : decision.decidedBy.map(() => 'Unknown user')
+                    ).map((name, idx) => (
+                      <Lozenge key={`${name}-${idx}`}>{name}</Lozenge>
                     ))}
                   </Inline>
                 </Stack>

@@ -11,8 +11,10 @@ import {
   Tag,
   TagGroup,
   Text,
+  Tooltip,
   xcss,
 } from '@forge/react';
+import { formatRelative } from '../../utils/format.js';
 
 const tableContainer = xcss({
   backgroundColor: 'elevation.surface.raised',
@@ -206,6 +208,13 @@ export function ReviewQueuePanel({
                     <Text size="small" color="color.text.subtlest">
                       Snippet: &ldquo;{d.snippet}&rdquo;
                     </Text>
+                  ) : null}
+                  {d.decidedAt ? (
+                    <Tooltip content={String(d.decidedAt)}>
+                      <Text size="small" color="color.text.subtlest">
+                        Detected {formatRelative(String(d.decidedAt))}
+                      </Text>
+                    </Tooltip>
                   ) : null}
                   {d.cues?.length ? (
                     <TagGroup>

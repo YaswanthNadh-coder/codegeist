@@ -11,8 +11,10 @@ import {
   Spinner,
   Stack,
   Text,
+  Tooltip,
   xcss,
 } from '@forge/react';
+import { formatRelative } from '../../utils/format.js';
 
 const tableContainer = xcss({
   backgroundColor: 'elevation.surface.raised',
@@ -138,6 +140,7 @@ export function ConflictsPanel({
 
       {conflicts.map((c, idx) => {
         const meta = STATUS_META[c.status] || { appearance: 'default', label: c.status };
+        const ts = c.updatedAt || c.detectedAt || '';
         return (
           <Box key={c.id} xcss={idx === 0 ? rowBase : rowBordered}>
             <Inline space="space.150" alignBlock="center">
@@ -160,6 +163,13 @@ export function ConflictsPanel({
                   <Text size="small" color="color.text.subtle">
                     {c.reason}
                   </Text>
+                  {ts ? (
+                    <Tooltip content={String(ts)}>
+                      <Text size="small" color="color.text.subtlest">
+                        {formatRelative(String(ts))}
+                      </Text>
+                    </Tooltip>
+                  ) : null}
                 </Stack>
               </Box>
               <Box xcss={colScore}>
