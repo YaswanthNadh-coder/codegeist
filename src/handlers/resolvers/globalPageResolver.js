@@ -7,10 +7,11 @@ import { loadConfig } from '../../core/config.js';
 import { findConflicts } from '../../core/conflicts.js';
 import { extractDecision, scoreDecisionText } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
-import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
+import { canUserViewDecision, canUserViewIssue, filterViewableDecisions } from '../../core/permissions.js';
 import { loadSampleDecisions } from '../../demo/sampleService.js';
 import { getLastSeenBySource, listActivity, recordActivity } from '../../store/activity.js';
 import { getChecklistFlags, setChecklistFlag } from '../../store/checklist.js';
+import { listConflictRecords, updateConflictStatus } from '../../store/conflicts.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -20,7 +21,7 @@ import {
   searchDecisions,
   updateDecision,
 } from '../../store/decisions.js';
-import { listRecentConflictChecks } from '../../store/dismissals.js';
+import { dismissConflict, listRecentConflictChecks } from '../../store/dismissals.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
@@ -40,9 +41,9 @@ export const globalPageResolver = makeResolver({
 
     let rawList = [];
     let truncated = false;
-    const [config, conflictChecks] = await Promise.all([
+    const [config, conflictRecords] = await Promise.all([
       loadConfig(),
-      listRecentConflictChecks(100).catch(() => []),
+      listConflictRecords({ projectKey, status: 'confirmed', limit: 200 }).catch(() => []),
     ]);
 
     if (query) {
@@ -78,9 +79,7 @@ export const globalPageResolver = makeResolver({
       if (d.sample === true) sampleCount += 1;
     }
 
-    const conflictsCaught = conflictChecks
-      .filter((c) => !projectKey || String(c.issueKey).startsWith(`${projectKey}-`))
-      .reduce((sum, c) => sum + (Number(c.conflictCount) || 0), 0);
+    const conflictsCaught = conflictRecords.length;
 
     const filtered = (status ? projectScoped.filter((d) => d.status === status) : projectScoped)
       .slice(0, 150)
@@ -425,5 +424,80 @@ export const globalPageResolver = makeResolver({
       checkedDecisions: viewable.length,
       candidates,
     };
+  },
+
+  listConflicts: async ({ payload }) => {
+    const projectKey =
+      typeof payload?.projectKey === 'string' && payload.projectKey.trim()
+        ? payload.projectKey.trim().toUpperCase()
+        : undefined;
+    const status =
+      typeof payload?.status === 'string' && payload.status.trim()
+        ? payload.status.trim()
+        : undefined;
+
+    const records = await listConflictRecords({ projectKey, status, limit: 200 });
+    const caches = { issueChecks: new Map(), pageChecks: new Map() };
+    const viewable = [];
+    for (const rec of records) {
+      if (!(await canUserViewIssue(rec.issueKey))) continue;
+      const dec = await getDecision(rec.decisionId);
+      if (!dec || !(await canUserViewDecision(dec, caches))) continue;
+      viewable.push({
+        ...rec,
+        decisionTitle: dec.title || rec.decisionTitle,
+        decisionUrl: dec.source?.url || rec.decisionUrl,
+      });
+    }
+
+    const openCount = viewable.filter((c) => c.status === 'open').length;
+    const confirmedCount = viewable.filter((c) => c.status === 'confirmed').length;
+    return {
+      conflicts: viewable,
+      openCount,
+      confirmedCount,
+    };
+  },
+
+  confirmConflict: async ({ payload }) => {
+    const issueKey = typeof payload?.issueKey === 'string' ? payload.issueKey.trim().toUpperCase() : '';
+    const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+    if (!issueKey || !decisionId) {
+      return { error: 'issueKey and decisionId are required.' };
+    }
+    if (!(await canUserViewIssue(issueKey))) {
+      return { error: `You do not have access to ${issueKey}.` };
+    }
+    const dec = await getDecision(decisionId);
+    if (!dec || !(await canUserViewDecision(dec))) {
+      return { error: 'You do not have permission to confirm this conflict.' };
+    }
+    const related = [...new Set([...(dec.relatedIssueKeys || []), issueKey])];
+    await updateDecision(decisionId, { status: 'reversed', relatedIssueKeys: related });
+    const conflict = await updateConflictStatus(issueKey, decisionId, 'confirmed');
+    const config = await loadConfig();
+    if (isGraphEligible(dec, config) || dec.graph?.ingested === true) {
+      await enqueueGraphIngest([dec.id], { operationType: 'NORMAL', force: true });
+    }
+    return { conflict };
+  },
+
+  dismissConflict: async ({ payload, context }) => {
+    const issueKey = typeof payload?.issueKey === 'string' ? payload.issueKey.trim().toUpperCase() : '';
+    const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+    if (!issueKey || !decisionId) {
+      return { error: 'issueKey and decisionId are required.' };
+    }
+    if (!(await canUserViewIssue(issueKey))) {
+      return { error: `You do not have access to ${issueKey}.` };
+    }
+    await dismissConflict({
+      issueKey,
+      decisionId,
+      dismissedBy: context?.accountId || '',
+      reason: 'Dismissed in Decision Ledger',
+    });
+    const conflict = await updateConflictStatus(issueKey, decisionId, 'dismissed');
+    return { conflict };
   },
 });

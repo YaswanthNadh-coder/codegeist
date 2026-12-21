@@ -16,6 +16,7 @@ import {
 import { buildTokens, similarity } from '../../core/similarity.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { recordActivity } from '../../store/activity.js';
+import { updateConflictStatus } from '../../store/conflicts.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -228,6 +229,7 @@ export const issuePanelResolver = makeResolver({
       status: 'reversed',
       relatedIssueKeys: related,
     });
+    await updateConflictStatus(issueKey, decisionId, 'confirmed');
 
     const config = await loadConfig();
     if (updated && (isGraphEligible(updated, config) || updated.graph?.ingested === true)) {
@@ -257,6 +259,7 @@ export const issuePanelResolver = makeResolver({
       dismissedBy: context?.accountId || '',
       reason: typeof payload?.reason === 'string' ? payload.reason : 'Dismissed in issue panel',
     });
+    await updateConflictStatus(issueKey, decisionId, 'dismissed');
     return { dismissed: true, issueKey, decisionId };
   },
 

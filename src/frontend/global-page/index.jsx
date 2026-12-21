@@ -33,6 +33,7 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import emptyDecisionsIllustration from '../assets/empty-decisions.svg';
+import { ConflictsPanel } from '../components/ConflictsPanel.jsx';
 import { ConflictTester } from '../components/ConflictTester.jsx';
 import { DecisionDetailModal } from '../components/DecisionDetailModal.jsx';
 import { DecisionForm } from '../components/DecisionForm.jsx';
@@ -177,6 +178,10 @@ function DecisionLedgerApp() {
   const [healthLoading, setHealthLoading] = useState(false);
   const [healthError, setHealthError] = useState('');
 
+  const [conflicts, setConflicts] = useState([]);
+  const [conflictsLoading, setConflictsLoading] = useState(false);
+  const [conflictsError, setConflictsError] = useState('');
+
   const [query, setQuery] = useState('');
   const [projectOpt, setProjectOpt] = useState({ label: 'All projects', value: '' });
   const [statusOpt, setStatusOpt] = useState(STATUS_FILTERS[0]);
@@ -254,15 +259,36 @@ function DecisionLedgerApp() {
     }
   }, []);
 
+  const loadConflicts = useCallback(async () => {
+    setConflictsLoading(true);
+    setConflictsError('');
+    try {
+      const res = await invoke('listConflicts', {
+        projectKey: projectOpt?.value || '',
+      });
+      if (res?.error) {
+        setConflictsError(res.error);
+      } else {
+        setConflicts(res?.conflicts || []);
+      }
+    } catch (err) {
+      setConflictsError(err instanceof Error ? err.message : 'Failed to load conflicts.');
+    } finally {
+      setConflictsLoading(false);
+    }
+  }, [projectOpt]);
+
   useEffect(() => {
     loadDecisions({ isRefresh: hasLoadedRef.current });
   }, [loadDecisions]);
 
   useEffect(() => {
-    if (selectedTab === 2 && !health && !healthLoading) {
+    if (selectedTab === 2) {
+      loadConflicts();
+    } else if (selectedTab === 3 && !health && !healthLoading) {
       loadHealth();
     }
-  }, [selectedTab, health, healthLoading, loadHealth]);
+  }, [selectedTab, health, healthLoading, loadHealth, loadConflicts]);
 
   const sortedDecisions = useMemo(() => {
     const copy = [...decisions];
@@ -401,6 +427,48 @@ function DecisionLedgerApp() {
     }
   };
 
+  const handleConfirmConflict = async (issueKey, decisionId) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('confirmConflict', { issueKey, decisionId });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({ appearance: 'success', text: `Confirmed conflict on ${issueKey}.` });
+      await Promise.all([loadConflicts(), loadDecisions({ isRefresh: true })]);
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to confirm conflict.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDismissConflict = async (issueKey, decisionId) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await invoke('dismissConflict', { issueKey, decisionId });
+      if (res?.error) {
+        setNotice({ appearance: 'error', text: res.error });
+        return;
+      }
+      setNotice({ appearance: 'information', text: `Dismissed conflict on ${issueKey}.` });
+      await loadConflicts();
+    } catch (err) {
+      setNotice({
+        appearance: 'error',
+        text: err instanceof Error ? err.message : 'Failed to dismiss conflict.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleLoadSampleData = async () => {
     const targetProject = projectOpt?.value || allowedProjects[0] || '';
     if (!targetProject) return;
@@ -484,7 +552,8 @@ function DecisionLedgerApp() {
             isDisabled={loading || refreshing}
             onClick={() => {
               loadDecisions({ isRefresh: true });
-              if (selectedTab === 2) loadHealth();
+              if (selectedTab === 2) loadConflicts();
+              if (selectedTab === 3) loadHealth();
             }}
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -561,8 +630,20 @@ function DecisionLedgerApp() {
               </Badge>
             </Inline>
           </Tab>
-          <Tab>Activity & Health</Tab>
-          <Tab>Test detection & conflicts</Tab>
+          <Tab>
+            <Inline space="space.075" alignBlock="center">
+              <Text>Conflicts</Text>
+              <Badge
+                appearance={
+                  conflicts.filter((c) => c.status === 'open').length > 0 ? 'removed' : 'default'
+                }
+              >
+                {conflicts.filter((c) => c.status === 'open').length}
+              </Badge>
+            </Inline>
+          </Tab>
+          <Tab>Activity &amp; Health</Tab>
+          <Tab>Test detection &amp; conflicts</Tab>
         </TabList>
 
         <TabPanel>
@@ -830,7 +911,7 @@ function DecisionLedgerApp() {
                             Load sample data
                           </Button>
                         ) : null}
-                        <Button onClick={() => setSelectedTab(2)}>View setup checklist</Button>
+                        <Button onClick={() => setSelectedTab(3)}>View setup checklist</Button>
                       </Inline>
                     </Stack>
                   </Box>
@@ -933,6 +1014,20 @@ function DecisionLedgerApp() {
                 />
               </Box>
             )}
+          </Box>
+        </TabPanel>
+
+        <TabPanel>
+          <Box paddingBlockStart="space.200">
+            <ConflictsPanel
+              conflicts={conflicts}
+              loading={conflictsLoading}
+              busy={busy}
+              error={conflictsError}
+              onConfirm={handleConfirmConflict}
+              onDismiss={handleDismissConflict}
+              onRetry={loadConflicts}
+            />
           </Box>
         </TabPanel>
 

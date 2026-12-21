@@ -208,6 +208,8 @@ describe('Decision Ledger review queue, activity, health, and test detection', (
       detection: 'heuristic',
     });
     await saveLastConflictCheck('PAY-13', [{ decisionId: 'd-1' }]);
+    const { updateConflictStatus } = await import('../../src/store/conflicts.js');
+    await updateConflictStatus('PAY-13', 'd-1', 'confirmed');
     await recordActivity({ type: 'jira_issue', outcome: 'conflicts_found', source: 'PAY-13', projectKey: 'PAY' });
 
     const listRes = await globalPageResolver({

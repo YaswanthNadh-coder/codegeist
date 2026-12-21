@@ -11,6 +11,7 @@ import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isProjectAllowed } from '../../core/permissions.js';
 import { addIssueComment, getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { recordActivity } from '../../store/activity.js';
+import { syncIssueConflicts } from '../../store/conflicts.js';
 import { createOrMergeDecision, listDecisionsByProject } from '../../store/decisions.js';
 import {
   claimAutoCommentSlot,
@@ -112,6 +113,13 @@ export async function jiraIssueChanged(event) {
 
     const conflicts = findConflicts({ issue, decisions, dismissals });
     await saveLastConflictCheck(issue.key, conflicts);
+    await syncIssueConflicts({
+      issueKey: issue.key,
+      projectKey: issue.projectKey,
+      issueSummary: issue.summary,
+      issueUrl: issue.url,
+      candidates: conflicts,
+    });
 
     if (conflicts.length > 0) {
       await recordActivity({
