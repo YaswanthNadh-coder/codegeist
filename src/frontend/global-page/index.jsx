@@ -33,6 +33,7 @@ import ForgeReconciler, {
   xcss,
 } from '@forge/react';
 import emptyDecisionsIllustration from '../assets/empty-decisions.svg';
+import { ConflictTester } from '../components/ConflictTester.jsx';
 import { DecisionDetailModal } from '../components/DecisionDetailModal.jsx';
 import { DecisionForm } from '../components/DecisionForm.jsx';
 import { DetectionTester } from '../components/DetectionTester.jsx';
@@ -547,7 +548,7 @@ function DecisionLedgerApp() {
             </Inline>
           </Tab>
           <Tab>Activity & Health</Tab>
-          <Tab>Test detection</Tab>
+          <Tab>Test detection & conflicts</Tab>
         </TabList>
 
         <TabPanel>
@@ -934,7 +935,10 @@ function DecisionLedgerApp() {
 
         <TabPanel>
           <Box paddingBlockStart="space.200">
-            <DetectionTester />
+            <Stack space="space.250">
+              <ConflictTester allowedProjects={allowedProjects} allProjects={projects} />
+              <DetectionTester />
+            </Stack>
           </Box>
         </TabPanel>
       </Tabs>

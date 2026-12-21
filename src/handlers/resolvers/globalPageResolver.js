@@ -4,6 +4,7 @@
 
 import { makeResolver } from '@forge/resolver';
 import { loadConfig } from '../../core/config.js';
+import { findConflicts } from '../../core/conflicts.js';
 import { extractDecision, scoreDecisionText } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
@@ -13,6 +14,7 @@ import {
   createOrMergeDecision,
   getDecision,
   listAllDecisionsWithMeta,
+  listDecisionsByProject,
   markSuperseded,
   searchDecisions,
   updateDecision,
@@ -347,6 +349,64 @@ export const globalPageResolver = makeResolver({
       scored,
       extracted,
       clearsThreshold,
+    };
+  },
+
+  testConflicts: async ({ payload }) => {
+    const projectKey =
+      typeof payload?.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : '';
+    const summary = typeof payload?.summary === 'string' ? payload.summary.trim() : '';
+    const description = typeof payload?.description === 'string' ? payload.description.trim() : '';
+
+    if (!projectKey) {
+      return { error: 'Select a Jira project to check conflicts against.' };
+    }
+    if (!summary && !description) {
+      return { error: 'Enter an issue summary or description to test.' };
+    }
+
+    const projectDecisions = await listDecisionsByProject(projectKey);
+    const viewable = await filterViewableDecisions(projectDecisions);
+    const raw = findConflicts({
+      issue: {
+        key: 'TEST-0',
+        projectKey,
+        summary,
+        description,
+        components: [],
+        labels: [],
+      },
+      decisions: viewable,
+      threshold: 0.35,
+      limit: 5,
+    });
+
+    const titleById = new Map(viewable.map((d) => [d.id, d.title]));
+    const statusById = new Map(viewable.map((d) => [d.id, d.status]));
+
+    const candidates = raw.map((c) => {
+      const terms = (c.matchedTerms || []).map((t) => `'${t}'`).join(', ');
+      const cueMatch = String(c.reason || '').match(/reversal cue \(([^)]+)\)/i);
+      const explanationParts = [];
+      if (terms) explanationParts.push(`Matched ${terms}`);
+      if (cueMatch?.[1]) explanationParts.push(`reversal cue '${cueMatch[1]}'`);
+      return {
+        decisionId: c.decisionId,
+        title: titleById.get(c.decisionId) || c.decisionTitle,
+        status: statusById.get(c.decisionId) || c.decisionStatus,
+        score: c.score,
+        reason: c.reason,
+        matchedTerms: c.matchedTerms || [],
+        explanation:
+          explanationParts.length > 0 ? explanationParts.join('; ') : c.reason,
+      };
+    });
+
+    return {
+      projectKey,
+      threshold: 0.35,
+      checkedDecisions: viewable.length,
+      candidates,
     };
   },
 });
