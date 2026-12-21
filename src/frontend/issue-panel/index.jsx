@@ -128,6 +128,25 @@ function IssuePanelApp() {
     }
   };
 
+  const handleAcceptDecision = async (decisionId) => {
+    setBusy(true);
+    setNotice(null);
+    setError('');
+    try {
+      const res = await invoke('acceptDecision', { issueKey, decisionId });
+      if (res?.error) {
+        setError(res.error);
+        return;
+      }
+      setNotice({ appearance: 'success', text: 'Decision accepted.' });
+      await loadPanel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to accept decision.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleToggleBriefing = async () => {
     if (briefing) {
       setBriefing(null);
@@ -243,7 +262,12 @@ function IssuePanelApp() {
       {decisionsCount > 0 ? (
         <Stack space="space.100">
           {data.decisions.map((dec) => (
-            <DecisionCard key={dec.id} decision={dec} />
+            <DecisionCard
+              key={dec.id}
+              decision={dec}
+              busy={busy}
+              onAccept={handleAcceptDecision}
+            />
           ))}
         </Stack>
       ) : error ? null : (

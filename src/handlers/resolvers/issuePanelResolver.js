@@ -15,6 +15,7 @@ import {
 } from '../../core/permissions.js';
 import { buildTokens, similarity } from '../../core/similarity.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
+import { recordActivity } from '../../store/activity.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -157,7 +158,50 @@ export const issuePanelResolver = makeResolver({
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 
+    await recordActivity({
+      type: 'decision_recorded',
+      outcome: created ? 'created' : 'deduped',
+      source: issue.key,
+      projectKey: issue.projectKey,
+      note: decision.title,
+    });
+
     return { decision, created };
+  },
+
+  acceptDecision: async ({ payload, context }) => {
+    const issueKey = resolveIssueKey(payload, context);
+    const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+    if (!decisionId) {
+      return { error: 'decisionId is required.' };
+    }
+    if (issueKey && !(await canUserViewIssue(issueKey))) {
+      return { error: `You do not have access to ${issueKey}.` };
+    }
+
+    const decision = await getDecision(decisionId);
+    if (!decision) {
+      return { error: 'Decision not found.' };
+    }
+    if (!(await canUserViewDecision(decision))) {
+      return { error: 'You do not have permission to accept this decision.' };
+    }
+
+    const updated = await updateDecision(decisionId, { status: 'accepted' });
+    const config = await loadConfig();
+    if (updated && isGraphEligible(updated, config)) {
+      await enqueueGraphIngest([updated.id], { operationType: 'NORMAL', force: true });
+    }
+
+    await recordActivity({
+      type: 'decision_accepted',
+      outcome: 'accepted',
+      source: issueKey || decision.source?.issueKey || 'panel',
+      projectKey: decision.scope?.projectKey || '',
+      note: decision.title,
+    });
+
+    return { updated };
   },
 
   confirmConflict: async ({ payload, context }) => {

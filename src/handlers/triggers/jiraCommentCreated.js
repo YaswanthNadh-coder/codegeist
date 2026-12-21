@@ -9,6 +9,7 @@ import { extractDecision } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isProjectAllowed } from '../../core/permissions.js';
 import { getIssue, getIssueComment, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
+import { recordActivity } from '../../store/activity.js';
 import { createOrMergeDecision } from '../../store/decisions.js';
 import { adfToText } from '../../utils/adf.js';
 import { isTransientError } from '../../utils/errors.js';
@@ -33,6 +34,13 @@ export async function jiraCommentCreated(event) {
   try {
     const config = await loadConfig();
     if (!isProjectAllowed(projectKey, config)) {
+      await recordActivity({
+        type: 'jira_comment',
+        outcome: 'skipped_not_allowlisted',
+        source: issueKey,
+        projectKey,
+        note: 'Project is not allow-listed in Precedent settings',
+      });
       timer.done({ outcome: 'skipped_not_allowlisted' });
       return;
     }
@@ -64,6 +72,14 @@ export async function jiraCommentCreated(event) {
     });
 
     if (!extracted || extracted.confidence < config.confidenceThreshold) {
+      await recordActivity({
+        type: 'jira_comment',
+        outcome: 'below_threshold',
+        source: issue.key,
+        projectKey: issue.projectKey,
+        score: extracted?.confidence || 0,
+        note: `Score below threshold (${config.confidenceThreshold})`,
+      });
       timer.done({
         outcome: 'below_threshold',
         score: extracted?.confidence || 0,
@@ -106,6 +122,15 @@ export async function jiraCommentCreated(event) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 
+    await recordActivity({
+      type: 'jira_comment',
+      outcome: created ? 'created' : 'deduped',
+      source: issue.key,
+      projectKey: issue.projectKey,
+      score: extracted.confidence,
+      note: decision.title,
+    });
+
     timer.done({
       decisionId: decision.id,
       created,
@@ -113,6 +138,13 @@ export async function jiraCommentCreated(event) {
       outcome: created ? 'created' : 'deduped',
     });
   } catch (err) {
+    await recordActivity({
+      type: 'jira_comment',
+      outcome: 'error',
+      source: issueKey,
+      projectKey,
+      note: err instanceof Error ? err.message : 'Trigger failed',
+    });
     timer.fail(err);
     if (isTransientError(err)) {
       return new InvocationError({

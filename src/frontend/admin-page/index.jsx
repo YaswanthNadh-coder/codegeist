@@ -17,6 +17,7 @@ import ForgeReconciler, {
   Toggle,
   xcss,
 } from '@forge/react';
+import { SetupChecklist } from '../components/SetupChecklist.jsx';
 
 const pageContainer = xcss({
   maxWidth: '780px',
@@ -108,6 +109,7 @@ function AdminPageApp() {
   const [totalDecisions, setTotalDecisions] = useState(0);
   const [eligibleDecisions, setEligibleDecisions] = useState(0);
   const [decisionsTruncated, setDecisionsTruncated] = useState(false);
+  const [lastEventAt, setLastEventAt] = useState(null);
 
   const loadAdmin = useCallback(async ({ isRefresh = false } = {}) => {
     if (isRefresh) {
@@ -151,6 +153,7 @@ function AdminPageApp() {
       setTotalDecisions(res?.totalDecisions || 0);
       setEligibleDecisions(res?.eligibleDecisions || 0);
       setDecisionsTruncated(Boolean(res?.decisionsTruncated));
+      setLastEventAt(res?.lastEventAt || null);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Unable to load Precedent settings. Please retry.'
@@ -255,6 +258,12 @@ function AdminPageApp() {
             never rationale or raw comment bodies.
           </Text>
         </SectionMessage>
+
+        <SetupChecklist
+          allowedProjectsCount={selectedProjects.length}
+          totalDecisions={totalDecisions}
+          graphConnected={Boolean(ingestState?.connectionId)}
+        />
 
         {loadError ? (
           <SectionMessage
@@ -436,6 +445,10 @@ function AdminPageApp() {
                 <Text size="small">
                   <Text as="strong">Last ingest: </Text>
                   {formatDateTime(ingestState?.lastIngestAt)}
+                </Text>
+                <Text size="small">
+                  <Text as="strong">Last processed event: </Text>
+                  {formatDateTime(lastEventAt)}
                 </Text>
               </Stack>
             </Box>

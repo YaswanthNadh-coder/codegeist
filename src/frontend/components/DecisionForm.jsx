@@ -22,33 +22,52 @@ const STATUS_OPTIONS = [
 ];
 
 /**
- * Modal form for manually recording a decision on an issue.
+ * Modal form for manually recording a decision on an issue or from the Decision Ledger.
  * `onSubmit` returns `true` when saved cleanly so input is preserved on errors.
  *
  * @param {{
  *   isOpen: boolean,
  *   busy?: boolean,
+ *   projects?: string[],
+ *   defaultProjectKey?: string,
  *   onClose: () => void,
- *   onSubmit: (data: { title: string, summary: string, rationale: string, status: string }) => Promise<boolean>
+ *   onSubmit: (data: { title: string, summary: string, rationale: string, status: string, projectKey?: string }) => Promise<boolean>
  * }} props
  */
-export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
+export function DecisionForm({
+  isOpen,
+  busy = false,
+  projects = [],
+  defaultProjectKey = '',
+  onClose,
+  onSubmit,
+}) {
+  const projectOptions = projects.map((p) => ({ label: p, value: p }));
+  const initialProjectOpt =
+    projectOptions.find((o) => o.value === defaultProjectKey) || projectOptions[0] || null;
+
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [rationale, setRationale] = useState('');
+  const [projectOption, setProjectOption] = useState(initialProjectOpt);
   const [statusOption, setStatusOption] = useState(STATUS_OPTIONS[0]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
       setError('');
+    } else if (projects.length > 0 && !projectOption) {
+      setProjectOption(
+        projectOptions.find((o) => o.value === defaultProjectKey) || projectOptions[0]
+      );
     }
-  }, [isOpen]);
+  }, [isOpen, defaultProjectKey, projectOption, projectOptions, projects.length]);
 
   const resetFields = () => {
     setTitle('');
     setSummary('');
     setRationale('');
+    setProjectOption(initialProjectOpt);
     setStatusOption(STATUS_OPTIONS[0]);
     setError('');
   };
@@ -70,11 +89,12 @@ export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
       summary: summary.trim(),
       rationale: rationale.trim(),
       status: statusOption?.value || 'accepted',
+      ...(projectOption?.value ? { projectKey: projectOption.value } : {}),
     });
     if (ok) {
       resetFields();
     } else {
-      setError('Could not save decision. Check the message in the panel and try again.');
+      setError('Could not save decision. Check the error banner and try again.');
     }
   };
 
@@ -88,6 +108,18 @@ export function DecisionForm({ isOpen, busy = false, onClose, onSubmit }) {
           <ModalBody>
             <Stack space="space.150">
               {error ? <SectionMessage appearance="error">{error}</SectionMessage> : null}
+
+              {projectOptions.length > 0 ? (
+                <Stack space="space.050">
+                  <Label labelFor="dec-project">Project</Label>
+                  <Select
+                    inputId="dec-project"
+                    options={projectOptions}
+                    value={projectOption}
+                    onChange={(opt) => setProjectOption(opt || null)}
+                  />
+                </Stack>
+              ) : null}
 
               <Stack space="space.050">
                 <Label labelFor="dec-title">Decision title</Label>

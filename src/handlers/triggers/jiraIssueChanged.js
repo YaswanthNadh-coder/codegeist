@@ -10,6 +10,7 @@ import { extractDecision } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isProjectAllowed } from '../../core/permissions.js';
 import { addIssueComment, getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
+import { recordActivity } from '../../store/activity.js';
 import { createOrMergeDecision, listDecisionsByProject } from '../../store/decisions.js';
 import {
   claimAutoCommentSlot,
@@ -112,6 +113,25 @@ export async function jiraIssueChanged(event) {
     const conflicts = findConflicts({ issue, decisions, dismissals });
     await saveLastConflictCheck(issue.key, conflicts);
 
+    if (conflicts.length > 0) {
+      await recordActivity({
+        type: 'jira_issue',
+        outcome: 'conflicts_found',
+        source: issue.key,
+        projectKey: issue.projectKey,
+        score: conflicts[0].score,
+        note: `${conflicts.length} possible conflict(s) vs "${conflicts[0].decisionTitle}"`,
+      });
+    } else {
+      await recordActivity({
+        type: 'jira_issue',
+        outcome: 'checked_ok',
+        source: issue.key,
+        projectKey: issue.projectKey,
+        note: 'No conflicts detected',
+      });
+    }
+
     // 3. Optional auto-comment on high-signal conflict (at most once per issue+decision pair)
     if (config.autoCommentOnConflict && conflicts.length > 0) {
       const top = conflicts[0];
@@ -130,6 +150,13 @@ export async function jiraIssueChanged(event) {
       outcome: 'ok',
     });
   } catch (err) {
+    await recordActivity({
+      type: 'jira_issue',
+      outcome: 'error',
+      source: issueKey,
+      projectKey,
+      note: err instanceof Error ? err.message : 'Trigger failed',
+    });
     timer.fail(err);
     if (isTransientError(err)) {
       return new InvocationError({

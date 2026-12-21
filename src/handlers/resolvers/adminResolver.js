@@ -7,6 +7,7 @@ import { loadConfig, saveConfig } from '../../core/config.js';
 import { computeRemovalsOnConfigChange, isGraphEligible } from '../../core/graphEligibility.js';
 import { listSpaces } from '../../integrations/confluence.js';
 import { listProjects } from '../../integrations/jira.js';
+import { listActivity } from '../../store/activity.js';
 import { listAllDecisions, listAllDecisionsWithMeta } from '../../store/decisions.js';
 import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
@@ -16,7 +17,7 @@ export const adminResolver = makeResolver({
   getAdminState: async () => {
     const timer = createTimer('resolver.admin.get');
     let spacesStatus = 'ok';
-    const [config, ingestState, projects, spaces, scanResult] = await Promise.all([
+    const [config, ingestState, projects, spaces, scanResult, recentActivity] = await Promise.all([
       loadConfig(),
       getIngestState(),
       listProjects({ asUser: true }).catch(() => []),
@@ -25,6 +26,7 @@ export const adminResolver = makeResolver({
         return [];
       }),
       listAllDecisionsWithMeta({ maxItems: 500 }),
+      listActivity(5),
     ]);
     const allDecisions = scanResult.decisions;
     const decisionsTruncated = scanResult.truncated;
@@ -57,6 +59,8 @@ export const adminResolver = makeResolver({
       totalDecisions: allDecisions.length,
       eligibleDecisions,
       decisionsTruncated,
+      lastEventAt: recentActivity[0]?.ts || null,
+      recentActivityCount: recentActivity.length,
     };
   },
 

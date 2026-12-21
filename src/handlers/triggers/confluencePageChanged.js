@@ -9,6 +9,7 @@ import { isGraphEligible } from '../../core/graphEligibility.js';
 import { isSpaceAllowed } from '../../core/permissions.js';
 import { getPage, getSpace } from '../../integrations/confluence.js';
 import { getSiteBaseUrl } from '../../integrations/jira.js';
+import { recordActivity } from '../../store/activity.js';
 import { createOrMergeDecision } from '../../store/decisions.js';
 import { isTransientError } from '../../utils/errors.js';
 import { createTimer } from '../../utils/logger.js';
@@ -56,6 +57,14 @@ export async function confluencePageChanged(event) {
     });
 
     if (!extracted || extracted.confidence < config.confidenceThreshold) {
+      await recordActivity({
+        type: 'confluence_page',
+        outcome: 'below_threshold',
+        source: page.id,
+        projectKey: spaceKey,
+        score: extracted?.confidence || 0,
+        note: page.title,
+      });
       timer.done({ outcome: 'below_threshold', projectKey: spaceKey });
       return;
     }
@@ -91,6 +100,15 @@ export async function confluencePageChanged(event) {
     if (created && isGraphEligible(decision, config)) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
+
+    await recordActivity({
+      type: 'confluence_page',
+      outcome: created ? 'created' : 'deduped',
+      source: page.id,
+      projectKey: spaceKey,
+      score: extracted.confidence,
+      note: decision.title,
+    });
 
     timer.done({
       projectKey: spaceKey,

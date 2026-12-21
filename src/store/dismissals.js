@@ -66,3 +66,22 @@ export async function saveLastConflictCheck(issueKey, conflicts) {
     decisionIds: conflicts.map((c) => /** @type {{ decisionId: string }} */ (c).decisionId),
   });
 }
+
+/**
+ * Lists recent conflict check snapshots stored under `conflictcheck:*`, newest first.
+ *
+ * @param {number} [limit=20]
+ * @returns {Promise<Array<{ issueKey: string, checkedAt: string, conflictCount: number, decisionIds: string[] }>>}
+ */
+export async function listRecentConflictChecks(limit = 20) {
+  const res = await kvs
+    .query()
+    .where('key', WhereConditions.beginsWith('conflictcheck:'))
+    .limit(100)
+    .getMany();
+  return (res.results || [])
+    .map((r) => /** @type {any} */ (r.value))
+    .filter((v) => v && v.issueKey)
+    .sort((a, b) => String(b.checkedAt || '').localeCompare(String(a.checkedAt || '')))
+    .slice(0, limit);
+}

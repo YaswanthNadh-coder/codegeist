@@ -4,8 +4,10 @@
 
 import { makeResolver } from '@forge/resolver';
 import { loadConfig } from '../../core/config.js';
+import { extractDecision, scoreDecisionText } from '../../core/detect.js';
 import { isGraphEligible } from '../../core/graphEligibility.js';
 import { canUserViewDecision, filterViewableDecisions } from '../../core/permissions.js';
+import { listActivity, recordActivity } from '../../store/activity.js';
 import {
   createOrMergeDecision,
   getDecision,
@@ -14,6 +16,8 @@ import {
   searchDecisions,
   updateDecision,
 } from '../../store/decisions.js';
+import { listRecentConflictChecks } from '../../store/dismissals.js';
+import { getIngestState } from '../../store/ingestState.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
 
@@ -32,6 +36,11 @@ export const globalPageResolver = makeResolver({
 
     let rawList = [];
     let truncated = false;
+    const [config, conflictChecks] = await Promise.all([
+      loadConfig(),
+      listRecentConflictChecks(100).catch(() => []),
+    ]);
+
     if (query) {
       rawList = (await searchDecisions({ query, projectKey, limit: 150 })).map((r) => r.decision);
     } else {
@@ -41,7 +50,13 @@ export const globalPageResolver = makeResolver({
     }
 
     const viewableAll = await filterViewableDecisions(rawList);
-    const projects = [...new Set(viewableAll.map((d) => d.scope?.projectKey).filter(Boolean))].sort();
+    const titleById = new Map(viewableAll.map((d) => [d.id, d.title]));
+    const projects = [
+      ...new Set([
+        ...viewableAll.map((d) => d.scope?.projectKey).filter(Boolean),
+        ...(config.allowedProjects || []),
+      ]),
+    ].sort();
 
     const projectScoped = projectKey
       ? viewableAll.filter((d) => d.scope?.projectKey === projectKey)
@@ -49,20 +64,132 @@ export const globalPageResolver = makeResolver({
 
     /** @type {Record<string, number>} */
     const statusCounts = { accepted: 0, proposed: 0, superseded: 0, reversed: 0, dismissed: 0 };
+    let withRationale = 0;
+    let graphSynced = 0;
     for (const d of projectScoped) {
       statusCounts[d.status] = (statusCounts[d.status] || 0) + 1;
+      if (d.rationale && d.rationale.trim()) withRationale += 1;
+      if (d.graph?.ingested === true) graphSynced += 1;
     }
 
-    const filtered = status ? projectScoped.filter((d) => d.status === status) : projectScoped;
+    const conflictsCaught = conflictChecks
+      .filter((c) => !projectKey || String(c.issueKey).startsWith(`${projectKey}-`))
+      .reduce((sum, c) => sum + (Number(c.conflictCount) || 0), 0);
+
+    const filtered = (status ? projectScoped.filter((d) => d.status === status) : projectScoped)
+      .slice(0, 150)
+      .map((d) => ({
+        ...d,
+        supersedesTitle: d.supersedes ? titleById.get(d.supersedes) || null : null,
+        supersededByTitle: d.supersededBy ? titleById.get(d.supersededBy) || null : null,
+      }));
+
+    const impactMetrics = {
+      total: projectScoped.length,
+      accepted: statusCounts.accepted,
+      proposed: statusCounts.proposed,
+      superseded: statusCounts.superseded,
+      reversed: statusCounts.reversed,
+      dismissed: statusCounts.dismissed,
+      withRationale,
+      graphSynced,
+      conflictsCaught,
+    };
 
     timer.done({ count: filtered.length, truncated, outcome: 'ok' });
     return {
-      decisions: filtered.slice(0, 150),
+      decisions: filtered,
       totalUnfiltered: viewableAll.length,
       projects,
       statusCounts,
+      impactMetrics,
+      allowedProjectsCount: config.allowedProjects?.length || 0,
       truncated,
     };
+  },
+
+  acceptDecision: async ({ payload }) => {
+    const decisionId = typeof payload?.decisionId === 'string' ? payload.decisionId.trim() : '';
+    if (!decisionId) {
+      return { error: 'decisionId is required.' };
+    }
+
+    const existing = await getDecision(decisionId);
+    if (!existing) {
+      return { error: 'Decision not found.' };
+    }
+    if (!(await canUserViewDecision(existing))) {
+      return { error: 'You do not have permission to accept this decision.' };
+    }
+
+    const updated = await updateDecision(decisionId, { status: 'accepted' });
+    if (!updated) {
+      return { error: 'Decision not found.' };
+    }
+
+    const config = await loadConfig();
+    if (isGraphEligible(updated, config)) {
+      await enqueueGraphIngest([updated.id], { operationType: 'NORMAL', force: true });
+    }
+
+    await recordActivity({
+      type: 'decision_accepted',
+      outcome: 'accepted',
+      source: updated.source?.issueKey || updated.source?.spaceKey || 'ledger',
+      projectKey: updated.scope?.projectKey || '',
+      note: updated.title,
+    });
+
+    return { updated };
+  },
+
+  recordDecision: async ({ payload, context }) => {
+    const title = typeof payload?.title === 'string' ? payload.title.trim() : '';
+    const summary = typeof payload?.summary === 'string' ? payload.summary.trim() : '';
+    const rationale = typeof payload?.rationale === 'string' ? payload.rationale.trim() : '';
+    const projectKey =
+      typeof payload?.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : '';
+    const status = payload?.status === 'proposed' ? 'proposed' : 'accepted';
+
+    if (!title || !summary) {
+      return { error: 'Both title and summary are required.' };
+    }
+
+    const { decision, created } = await createOrMergeDecision({
+      title,
+      summary,
+      rationale,
+      status,
+      decidedBy: context?.accountId ? [context.accountId] : [],
+      source: {
+        type: 'manual',
+        url: '',
+      },
+      scope: {
+        projectKey,
+        components: [],
+        labels: [],
+        keywords: [],
+      },
+      relatedIssueKeys: [],
+      confidence: 1,
+      detection: 'manual',
+    });
+
+    const config = await loadConfig();
+    if (created && isGraphEligible(decision, config)) {
+      await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
+    }
+
+    await recordActivity({
+      type: 'decision_recorded',
+      outcome: created ? 'created' : 'deduped',
+      source: 'ledger',
+      projectKey,
+      note: decision.title,
+    });
+
+    return { decision, created };
   },
 
   supersedeDecision: async ({ payload, context }) => {
@@ -116,6 +243,14 @@ export const globalPageResolver = makeResolver({
       });
     }
 
+    await recordActivity({
+      type: 'decision_superseded',
+      outcome: 'superseded',
+      source: oldDec.source?.issueKey || oldDec.source?.spaceKey || 'ledger',
+      projectKey: oldDec.scope?.projectKey || '',
+      note: `${oldDec.title} -> ${replacement.title}`,
+    });
+
     return { updated, replacement };
   },
 
@@ -144,6 +279,65 @@ export const globalPageResolver = makeResolver({
         force: updated.graph?.ingested === true,
       });
     }
+
+    await recordActivity({
+      type: 'decision_dismissed',
+      outcome: 'dismissed',
+      source: updated.source?.issueKey || updated.source?.spaceKey || 'ledger',
+      projectKey: updated.scope?.projectKey || '',
+      note: updated.title,
+    });
+
     return { updated };
+  },
+
+  getLedgerHealth: async () => {
+    const [config, ingestState, scanResult, recentActivity, recentConflictChecks] =
+      await Promise.all([
+        loadConfig(),
+        getIngestState(),
+        listAllDecisionsWithMeta({ maxItems: 300 }),
+        listActivity(20),
+        listRecentConflictChecks(15).catch(() => []),
+      ]);
+
+    const conflictRows = recentConflictChecks.filter((c) => c.conflictCount > 0);
+    return {
+      configSummary: {
+        allowedProjects: config.allowedProjects || [],
+        allowedSpaces: config.allowedSpaces || [],
+        graphIngestion: Boolean(config.graphIngestion),
+        confidenceThreshold: config.confidenceThreshold ?? 0.42,
+      },
+      ingestState,
+      totalDecisions: scanResult.decisions.length,
+      decisionsTruncated: scanResult.truncated,
+      recentActivity,
+      recentConflictChecks: recentConflictChecks.slice(0, 10),
+      activeConflictChecksCount: conflictRows.length,
+      lastEventAt: recentActivity[0]?.ts || null,
+    };
+  },
+
+  testDetection: async ({ payload }) => {
+    const text = typeof payload?.text === 'string' ? payload.text : '';
+    const labelsRaw = typeof payload?.labels === 'string' ? payload.labels : '';
+    const labels = labelsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const config = await loadConfig();
+    const threshold = config.confidenceThreshold ?? 0.42;
+    const scored = scoreDecisionText(text, { labels });
+    const extracted = extractDecision(text, { labels });
+    const clearsThreshold = Boolean(extracted && extracted.confidence >= threshold);
+
+    return {
+      threshold,
+      scored,
+      extracted,
+      clearsThreshold,
+    };
   },
 });

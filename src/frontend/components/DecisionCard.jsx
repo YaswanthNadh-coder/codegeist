@@ -1,4 +1,4 @@
-import { Box, Heading, Inline, Link, Stack, Tag, TagGroup, Text, xcss } from '@forge/react';
+import { Box, Button, Heading, Inline, Link, Stack, Tag, TagGroup, Text, xcss } from '@forge/react';
 import { StatusLozenge } from './StatusLozenge.jsx';
 
 const cardStyle = xcss({
@@ -16,11 +16,15 @@ const titleColStyle = xcss({
 });
 
 /**
- * Renders a concise decision summary card.
+ * Renders a concise decision summary card with optional Accept action for proposed items.
  *
- * @param {{ decision: Record<string, any> }} props
+ * @param {{
+ *   decision: Record<string, any>,
+ *   busy?: boolean,
+ *   onAccept?: (decisionId: string) => void
+ * }} props
  */
-export function DecisionCard({ decision }) {
+export function DecisionCard({ decision, busy = false, onAccept }) {
   const dateLabel = decision.decidedAt ? String(decision.decidedAt).slice(0, 10) : '';
   const sourceLabel =
     decision.source?.issueKey ||
@@ -52,11 +56,23 @@ export function DecisionCard({ decision }) {
             {sourceLabel}
             {dateLabel ? ` · ${dateLabel}` : ''}
           </Text>
-          {decision.source?.url ? (
-            <Link href={decision.source.url} openNewTab>
-              Open source
-            </Link>
-          ) : null}
+          <Inline space="space.100" alignBlock="center">
+            {decision.status === 'proposed' && onAccept ? (
+              <Button
+                appearance="primary"
+                spacing="compact"
+                isDisabled={busy}
+                onClick={() => onAccept(decision.id)}
+              >
+                Accept
+              </Button>
+            ) : null}
+            {decision.source?.url ? (
+              <Link href={decision.source.url} openNewTab>
+                Open source
+              </Link>
+            ) : null}
+          </Inline>
         </Inline>
 
         {decision.scope?.components?.length ? (
