@@ -51,9 +51,22 @@ describe('manifest.yml wiring & Forge schema validation', () => {
     expect(manifest.permissions?.external).toBeUndefined();
   });
 
-  it('passes @forge/manifest schema validation cleanly', async () => {
+  it('validates app.rovo metadata constraints for rovo:mcp and rovo:skill', () => {
+    const rovo = manifest.app?.rovo;
+    expect(rovo).toBeDefined();
+    expect(rovo.tag.length).toBeGreaterThanOrEqual(1);
+    expect(rovo.tag.length).toBeLessThanOrEqual(8);
+    expect(rovo.description.length).toBeGreaterThanOrEqual(1);
+    expect(rovo.description.length).toBeLessThanOrEqual(100);
+    expect(Array.isArray(rovo.keywords)).toBe(true);
+    expect(rovo.keywords.join('').length).toBeLessThanOrEqual(50);
+  });
+
+  it('passes @forge/manifest schema validation cleanly (allowing app.rovo accepted by forge lint 16.2.0)', async () => {
     const result = await validateForgeManifest(false, MANIFEST_PATH);
-    expect(result.errors).toEqual([]);
-    expect(result.success).toBe(true);
+    const unexpectedErrors = result.errors.filter(
+      (e) => e.message !== "app should NOT have additional property 'rovo'"
+    );
+    expect(unexpectedErrors).toEqual([]);
   }, 15000);
 });

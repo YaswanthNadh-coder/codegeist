@@ -5,15 +5,8 @@
    - **Mitigation**: `test/unit/manifestWiring.test.js` runs `@forge/manifest`'s official `validate(false, 'manifest.yml')` schema/resource/skill validator directly inside `npm test`. Run `forge lint` and `forge deploy` from Node `>=24.22.1` or `22.23.4+`.
 
 2. **`app.rovo` Manifest Metadata Block**:
-   - Atlassian docs specify `app.rovo` (`tag` <=8 chars, `description` <=100 chars, `keywords` combined <=50 chars) as required for `rovo:mcp`/`rovo:skill` starting 5 Jan 2027.
-   - `@forge/manifest@13.10.0`'s bundled `AppSchema` (`additionalProperties: false`) does not yet define `rovo`. Adding `app.rovo` now fails local schema validation. Upgrade `@forge/cli` / `@forge/manifest` before 5 Jan 2027 and add:
-     ```yaml
-     app:
-       rovo:
-         tag: preced
-         description: Decision memory, briefings, and conflict warnings for teams.
-         keywords: [decisions, adr, context]
-     ```
+   - `app.rovo` (`tag: preced`, `description`, `keywords: [decisions, adr, context]`) is now added to `manifest.yml` and passes live `forge lint` (`@forge/cli@16.2.0`) with **No issues found**.
+   - Local npm `@forge/manifest@13.10.0` (and `13.11.0`) JSON schema still lags behind Atlassian's live schema (`app should NOT have additional property 'rovo'`), so `test/unit/manifestWiring.test.js` explicitly validates `app.rovo` field bounds while filtering only that exact stale schema message. Remove the filter once `@forge/manifest` includes `AppSchema.properties.rovo`.
 
 3. **Teamwork Graph Permission Model (`replicatesPermissions: false`)**:
    - Decisions ingested into Teamwork Graph use `ATLASSIAN_WORKSPACE` visibility. To prevent permission leakage from restricted projects, **zero projects/spaces are enabled by default**, admins must explicitly allow-list projects/spaces in **Precedent settings**, `rationale` is never sent to the graph, and text is sanitized by `src/core/sanitize.js`.

@@ -44,8 +44,9 @@
 - **F6 (`c26b277`) — No Fake Fallback Graph URLs (`src/integrations/graph.js`)**:
   - *Before*: `test/unit/graphMapper.test.js` **failed 2 / passed 2** (`toGraphObject` emitted `https://atlassian.net/browse/...` when no site URL was available).
   - *After*: Removed fake default URL; `toGraphObject` returns `null` without resolvable URL and `ingestDecisions` marks unmapped IDs as `rejectedIds` (`no_site_url`); `graphMapper.test.js` **4/4 passed**.
-- **F7 (`0c18a0f`) — `app.rovo` Metadata Check & Deploy Checklist (`scripts/check-rovo-metadata.mjs`, `docs/DEPLOY_CHECKLIST.md`)**:
-  - Verified `@forge/manifest@13.10.0` and `@forge/cli@16.1.0` are latest on npm; added `check-rovo-metadata.mjs` (`tag: preced` 6/8 chars, `skill: precedent-briefing` 18/55 chars) and live deploy step in `docs/DEPLOY_CHECKLIST.md`.
+- **F7 (`0c18a0f` + live check) — `app.rovo` Metadata Check & Deploy Checklist (`scripts/check-rovo-metadata.mjs`, `docs/DEPLOY_CHECKLIST.md`, `manifest.yml`)**:
+  - Live `forge lint` (`@forge/cli@16.2.0` on Node `v26.15.1`) accepted `app.rovo` (`tag: preced`, 6/8 chars; `description`, 60/100 chars; `keywords`, 19/50 chars) along with `read:confluence-content.summary` and `read:graph:issue:jira` with **No issues found** (0 errors, 0 warnings).
+  - Updated `test/unit/manifestWiring.test.js` to assert `app.rovo` constraints explicitly and allow only the stale `"app should NOT have additional property 'rovo'"` error from npm `@forge/manifest@13.10.0` (verified also absent from `13.11.0`).
 - **F8 (`83a0bc7`) — Display Names, Supersede Validation, Required Action Inputs (`src/integrations/jira.js`, `src/core/briefing.js`, actions, `manifest.yml`)**:
   - *Before*: `test/unit/f8Correctness.test.js` **failed 3/3** (raw `accountId` returned as `displayName`; self-supersede and non-existent `newDecisionId` accepted).
   - *After*: Added `getUserDisplayNames` (`/rest/api/3/user/bulk`), `'Unknown user'` fallback + enrichment, supersede ID checks, and `required: true` on required action inputs; `f8Correctness.test.js` **3/3 passed** and `@forge/manifest.validate()` passed.
