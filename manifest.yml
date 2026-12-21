@@ -117,9 +117,10 @@ modules:
       name: Get work briefing
       function: getWorkBriefing
       actionVerb: GET
-      description: Returns a briefing for a Jira issue including relevant decisions,
-        possible conflicts, prior attempts, incidents, and who to ask. Call
-        before starting or reviewing work.
+      description: >-
+        Call first when starting, reviewing, or explaining a Jira issue (e.g.
+        issueKey="PAY-12"). Returns relevant decisions, possible conflicts, prior
+        attempts, incidents, open questions, and who to ask.
       inputs:
         issueKey:
           title: Issue key
@@ -131,8 +132,10 @@ modules:
       name: Search decisions
       function: searchDecisions
       actionVerb: GET
-      description: Searches recorded decisions by keyword query with optional
-        projectKey and status filters.
+      description: >-
+        Call when asked why something was chosen or if it was decided before.
+        Inputs: query (e.g. "postgres"), optional projectKey, status, limit.
+        Returns ranked decisions with rationale and URLs.
       inputs:
         query:
           title: Search query
@@ -157,8 +160,10 @@ modules:
       name: Check decision conflicts
       function: checkDecisionConflicts
       actionVerb: GET
-      description: Checks whether a Jira issue or proposed text may conflict with
-        active recorded decisions. Provide issueKey or text.
+      description: >-
+        Call before implementing or proposing changes to check for
+        contradictions. Inputs: issueKey (e.g. "PAY-13") or text, optional
+        projectKey. Returns possible conflicts with score and matched terms.
       inputs:
         issueKey:
           title: Issue key
@@ -179,8 +184,10 @@ modules:
       name: Find prior attempts
       function: findPriorAttempts
       actionVerb: GET
-      description: Finds prior Won't Do, Duplicate, Rejected, or reverted issues and
-        high-severity incidents in the same area.
+      description: >-
+        Call when asked if an approach was tried, rejected, or reverted before.
+        Inputs: issueKey, component, query, or projectKey. Returns Won't Do
+        attempts and recent high-severity incidents.
       inputs:
         issueKey:
           title: Issue key
@@ -203,8 +210,10 @@ modules:
       name: Who to ask
       function: whoToAsk
       actionVerb: GET
-      description: Recommends team members who authored related decisions or worked on
-        the component or issue.
+      description: >-
+        Call when asked who owns or decided an area. Inputs: issueKey (e.g.
+        "PAY-12"), component, or topic. Returns ranked contributors with
+        displayName and reason (never raw accountIds).
       inputs:
         issueKey:
           title: Issue key
@@ -223,8 +232,10 @@ modules:
       name: Record decision
       function: recordDecision
       actionVerb: CREATE
-      description: Records a new decision extracted from a thread or conversation into
-        Precedent.
+      description: >-
+        Call to save a decision from a thread (defaults to proposed for review;
+        MCP calls are always proposed). Inputs: title, summary, optional
+        rationale, issueKey, pageId, projectKey, confirmed.
       inputs:
         title:
           title: Decision title
@@ -256,7 +267,11 @@ modules:
         status:
           title: Status
           type: string
-          description: Decision status (accepted or proposed)
+          description: Legacy status hint (records default to proposed for review)
+        confirmed:
+          title: Confirmed by user
+          type: boolean
+          description: Set true only after the user explicitly confirms in Rovo Chat (ignored over MCP)
         decidedByAccountIds:
           title: Decider account IDs
           type: string
@@ -266,8 +281,10 @@ modules:
       name: Supersede decision
       function: supersedeDecision
       actionVerb: UPDATE
-      description: Marks an older decision as superseded by an existing or newly
-        recorded decision.
+      description: >-
+        Call when replacing an older decision with a newer one. Inputs:
+        decisionId (required) and newDecisionId or newTitle, plus optional
+        reason. Returns supersededDecisionId and supersededBy.
       inputs:
         decisionId:
           title: Decision ID
@@ -291,7 +308,10 @@ modules:
       name: List recent decisions
       function: listRecentDecisions
       actionVerb: GET
-      description: Lists recently recorded decisions in a project or workspace.
+      description: >-
+        Call when asked what was decided recently. Inputs: optional projectKey
+        (e.g. "PAY"), days (default 90), limit (default 10). Returns
+        chronological decision summaries with source URLs.
       inputs:
         projectKey:
           title: Project key

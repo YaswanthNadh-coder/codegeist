@@ -13,6 +13,7 @@ import {
 } from '../../store/decisions.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 
 /**
  * @param {any} payload
@@ -91,13 +92,13 @@ export async function supersedeDecision(payload, context) {
     }
 
     timer.done({ outcome: 'ok', replacementId });
-    return {
+    return capActionResult({
       supersededDecisionId: updated?.id || oldDec.id,
       status: updated?.status || 'superseded',
       supersededBy: replacementId,
-    };
+    });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to supersede decision.' };
+    return actionError(err, 'Provide a viewable decisionId and either newDecisionId or newTitle.');
   }
 }

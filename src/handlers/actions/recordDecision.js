@@ -8,8 +8,20 @@ import { isGraphEligible } from '../../core/graphEligibility.js';
 import { getPage, getSpace } from '../../integrations/confluence.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { createOrMergeDecision } from '../../store/decisions.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 import { enqueueGraphIngest } from '../async/enqueueIngest.js';
+
+function isMcpInvocation(payload, context) {
+  const markers = [
+    payload?.context?.moduleType,
+    context?.moduleType,
+    payload?.extension?.type,
+    context?.extension?.type,
+    payload?.source,
+  ];
+  return markers.some((m) => typeof m === 'string' && m.toLowerCase().includes('mcp'));
+}
 
 /**
  * @param {any} payload
@@ -24,7 +36,8 @@ export async function recordDecision(payload, context) {
   const pageId = typeof args.pageId === 'string' ? args.pageId.trim() : '';
   const explicitProject =
     typeof args.projectKey === 'string' ? args.projectKey.trim().toUpperCase() : '';
-  const status = args.status === 'proposed' ? 'proposed' : 'accepted';
+  const isMcp = isMcpInvocation(payload, context);
+  const status = !isMcp && args.confirmed === true ? 'accepted' : 'proposed';
 
   const timer = createTimer('action.record_decision', {
     projectKey: explicitProject || issueKey.split('-')[0] || '',
@@ -32,7 +45,10 @@ export async function recordDecision(payload, context) {
 
   if (!title || !summary) {
     timer.done({ outcome: 'invalid_input' });
-    return { error: 'Both title and summary are required to record a decision.' };
+    return actionError(
+      'Both title and summary are required to record a decision.',
+      'Provide title (<=120 chars) and summary (<=500 chars).'
+    );
   }
 
   try {
@@ -105,16 +121,17 @@ export async function recordDecision(payload, context) {
       await enqueueGraphIngest([decision.id], { operationType: 'NORMAL' });
     }
 
-    timer.done({ decisionId: decision.id, created, outcome: 'ok' });
-    return {
+    timer.done({ decisionId: decision.id, created, status: decision.status, outcome: 'ok' });
+    return capActionResult({
       id: decision.id,
       title: decision.title,
       status: decision.status,
+      reviewRequired: decision.status === 'proposed',
       created,
       url: decision.source.url || '',
-    };
+    });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to record decision.' };
+    return actionError(err, 'Verify issueKey/pageId access and retry with title and summary.');
   }
 }

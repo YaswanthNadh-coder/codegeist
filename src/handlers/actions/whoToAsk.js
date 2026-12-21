@@ -7,6 +7,7 @@ import { enrichWhoToAskDisplayNames, rankWhoToAsk } from '../../core/briefing.js
 import { filterViewableDecisions } from '../../core/permissions.js';
 import { getIssue, getIssueComments, normalizeJiraIssue, searchJql } from '../../integrations/jira.js';
 import { listDecisionsByProject, searchDecisions } from '../../store/decisions.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 
 /**
@@ -72,9 +73,9 @@ export async function whoToAsk(payload) {
     const people = await enrichWhoToAskDisplayNames(ranked);
 
     timer.done({ count: people.length, outcome: 'ok' });
-    return { whoToAsk: people };
+    return capActionResult({ whoToAsk: people });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to compute who to ask.' };
+    return actionError(err, 'Provide issueKey, component, or topic keywords.');
   }
 }

@@ -8,6 +8,7 @@ import { filterViewableDecisions } from '../../core/permissions.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue } from '../../integrations/jira.js';
 import { listAllDecisions, listDecisionsByProject } from '../../store/decisions.js';
 import { listDismissalsForIssue } from '../../store/dismissals.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 
 /**
@@ -63,14 +64,14 @@ export async function checkDecisionConflicts(payload) {
     const conflicts = findConflicts({ issue, decisions: viewable, dismissals, limit: 5 });
 
     timer.done({ conflictCount: conflicts.length, outcome: 'ok' });
-    return {
+    return capActionResult({
       issueKey: issueKey || null,
       projectKey: projectKey || null,
       note: 'Candidates are labeled as possible conflicts and should be confirmed by a human.',
       conflicts,
-    };
+    });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to check decision conflicts.' };
+    return actionError(err, 'Provide an accessible issueKey or free-form proposed text.');
   }
 }

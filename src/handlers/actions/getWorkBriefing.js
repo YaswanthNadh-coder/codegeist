@@ -4,6 +4,7 @@
  */
 
 import { buildWorkBriefing } from '../../core/briefing.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 
 /**
@@ -34,9 +35,9 @@ export async function getWorkBriefing(payload) {
       conflictsCount: briefing.conflicts.length,
       outcome: 'ok',
     });
-    return briefing;
+    return capActionResult(briefing);
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to build work briefing.' };
+    return actionError(err, 'Pass a valid Jira issueKey such as PAY-12 that you can view.');
   }
 }

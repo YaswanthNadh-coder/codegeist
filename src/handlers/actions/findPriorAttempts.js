@@ -5,6 +5,7 @@
 
 import { classifyPriorWork } from '../../core/briefing.js';
 import { getIssue, getSiteBaseUrl, normalizeJiraIssue, searchJql } from '../../integrations/jira.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 
 /**
@@ -70,9 +71,9 @@ export async function findPriorAttempts(payload) {
       incidents: classified.incidents.length,
       outcome: 'ok',
     });
-    return classified;
+    return capActionResult(classified);
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to find prior attempts.' };
+    return actionError(err, 'Provide an accessible issueKey, projectKey, or topic query.');
   }
 }

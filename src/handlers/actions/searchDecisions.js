@@ -5,6 +5,7 @@
 
 import { filterViewableDecisions } from '../../core/permissions.js';
 import { searchDecisions as searchStoredDecisions } from '../../store/decisions.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 
 /**
@@ -48,14 +49,14 @@ export async function searchDecisions(payload) {
       }));
 
     timer.done({ count: results.length, outcome: 'ok' });
-    return {
+    return capActionResult({
       query,
       totalReturned: results.length,
       truncated: hits.length > results.length,
       decisions: results,
-    };
+    });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to search decisions.' };
+    return actionError(err, 'Provide a short keyword query such as "postgres" or "auth0".');
   }
 }

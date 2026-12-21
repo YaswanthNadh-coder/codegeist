@@ -5,6 +5,7 @@
 
 import { filterViewableDecisions } from '../../core/permissions.js';
 import { listAllDecisions, listDecisionsByProject } from '../../store/decisions.js';
+import { actionError, capActionResult } from '../../utils/actionResult.js';
 import { createTimer } from '../../utils/logger.js';
 import { isWithinDays } from '../../utils/time.js';
 
@@ -42,14 +43,14 @@ export async function listRecentDecisions(payload) {
     }));
 
     timer.done({ count: items.length, outcome: 'ok' });
-    return {
+    return capActionResult({
       projectKey: projectKey || null,
       days,
       truncated: viewable.length > items.length,
       decisions: items,
-    };
+    });
   } catch (err) {
     timer.fail(err);
-    return { error: err instanceof Error ? err.message : 'Failed to list recent decisions.' };
+    return actionError(err, 'Pass optional projectKey (e.g. PAY), days, and limit.');
   }
 }
