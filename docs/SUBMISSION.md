@@ -23,7 +23,10 @@ Precedent registers a `graph:connector` module (`precedent-decisions`) using `@f
 - **Qualifying files**: `manifest.yml` (`graph:connector`, `consumer`, `scheduledTrigger`), `src/core/graphEligibility.js`, `src/integrations/graph.js`, `src/core/sanitize.js`, `src/handlers/graph/onConnectionChange.js`, `src/handlers/async/graphIngestConsumer.js`, `src/handlers/async/reconcileScheduled.js`, `docs/CONNECTOR_DOCS.md`.
 
 ### 4. Atlassian Marketplace
-Marketplace listing metadata and review tracking live in `marketplace/listing.md` and `marketplace/review-ticket.md`.
+Submitted for Marketplace review (`2.0.0`, Free, **Runs on Atlassian**):
+- **Listing URL**: https://marketplace.atlassian.com/apps/4257862777
+- **Review Ticket**: https://ecosystem.atlassian.net/servicedesk/customer/portal/34/ECOHELP-201427
+- Listing metadata and tracking live in `marketplace/listing.md` and `marketplace/review-ticket.md`.
 
 ## Verified Quality & Live End-to-End Highlights (`v2.7.0`, `development`)
 - **Automated checks**: `npm run check` passing (**26/26 test files, 133/133 unit tests**, ESLint clean); `forge lint` **No issues found**; **Runs on Atlassian** eligible.
