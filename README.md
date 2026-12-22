@@ -28,7 +28,7 @@
 | **Marketplace Listing** | [marketplace.atlassian.com/apps/4257862777](https://marketplace.atlassian.com/apps/4257862777) *(submitted, pending approval)* |
 | **Marketplace Review Ticket** | [ECOHELP-201427](https://ecosystem.atlassian.net/servicedesk/customer/portal/34/ECOHELP-201427) |
 | **MCP Endpoint** | `https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff` |
-| **Demo Video** | *Link coming soon — follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)* |
+| **Demo Video** | [youtu.be/_BdXYFTfq-8](https://youtu.be/_BdXYFTfq-8) |
 
 ---
 

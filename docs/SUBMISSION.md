@@ -3,6 +3,9 @@
 ## Category
 **Apps for Software Teams**
 
+## Demo Video
+https://youtu.be/_BdXYFTfq-8
+
 ## Technology Requirement
 Precedent is built entirely on **Atlassian Forge** ("Runs on Atlassian" — `permissions.external` is absent, zero external servers, zero egress, zero runtime API keys), using multi-app compatibility (`jira` required, `confluence` optional) to unify **Jira Cloud** (`jira:issuePanel`, `jira:globalPage`, `jira:adminPage`, Jira triggers & REST v3) and **Confluence Cloud** (Confluence triggers & REST v2) inside one installation with shared UI Kit (`@forge/react`), `@forge/kvs`, `@forge/events`, `@forge/resolver`, `@forge/api`, and `@forge/teamwork-graph` storage and modules.
 
