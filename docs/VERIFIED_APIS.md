@@ -74,3 +74,8 @@ Every entry below was verified directly against Atlassian developer documentatio
 ## 13. Multi-App Compatibility (`app.compatibility`, 22 Dec 2026)
 - Verified in `node_modules/@forge/manifest/out/schema/manifest-schema.json`: `app.compatibility` accepts `jira: { required: true }` and `confluence: { required: false }` (`additionalProperties: false`).
 - **Live bug discovered on `one-atlas-f7b8c.atlassian.net`**: Without `app.compatibility`, installing Precedent separately on Jira and Confluence produced **two isolated installations with split KVS storage**, two `DEV` entries in Connected apps, two **Decision Historian** cards in Rovo, and MCP Inspector routing `check-decision-conflicts` to the empty KVS (`conflictCount: 0`) while Rovo's `get-work-briefing` returned `conflictsCount: 1`. Adding `app.compatibility` unifies Jira (required) + Confluence (optional) into a single installation sharing KVS storage.
+
+## 14. Marketplace Free Listing Constraint on `app.compatibility` (22 Dec 2026)
+- Verified during Marketplace **Create app** submission: Atlassian Marketplace rejects `app.compatibility` with `required: true` on non-`PAID_VIA_ATLASSIAN` apps (`Required products can only be specified for PAID_VIA_ATLASSIAN apps`).
+- Verified in Atlassian Forge docs: once `app.compatibility` has been deployed on an app ID (`87057632-...`), it **cannot be removed** from that app ID.
+- **Resolution**: Registered fresh Free Forge app ID `782594c7-d764-48d6-b4db-98d099f8a1ff` (`Precedent`) in Developer Space `YashNadh Labs` (`49d2f9a9-da3a-4eeb-85d2-c21c7ee1ce49`) without `app.compatibility`, targeting a single Free Jira Cloud installation (zero billing/tax barriers for Marketplace listing or judges).

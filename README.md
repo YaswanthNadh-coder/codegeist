@@ -13,7 +13,7 @@ Precedent captures engineering and product decisions directly inside Jira and Co
 - **Serve**:
   - **Jira UI Kit**: Issue Panel (`jira:issuePanel`), Global Decision Ledger (`jira:globalPage`), Admin Settings (`jira:adminPage`).
   - **Rovo Agent & Skill**: `Decision Historian` (`rovo:agent`) + `precedent-briefing` (`rovo:skill`) + 8 shared `action` modules.
-  - **Atlassian MCP (`rovo:mcp`)**: Exposes `get-work-briefing`, `search-decisions`, `check-decision-conflicts`, `find-prior-attempts`, `who-to-ask`, and `record-decision` at `https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb`.
+  - **Atlassian MCP (`rovo:mcp`)**: Exposes `get-work-briefing`, `search-decisions`, `check-decision-conflicts`, `find-prior-attempts`, `who-to-ask`, and `record-decision` at `https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff`.
   - **Teamwork Graph (`graph:connector`)**: Syncs accepted/superseded/reversed, allow-listed, PII-sanitized `atlassian:document` decision objects linked to Jira work items (`issueIdOrKeys`). Sample decisions are never ingested.
 
 ## Quickstart

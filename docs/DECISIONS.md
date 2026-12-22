@@ -131,3 +131,7 @@
 - Live testing of **Decision Ledger → Conflicts** on `one-atlas-f7b8c.atlassian.net` threw `Limit for list query should be below 100, instead received 200` from `src/store/conflicts.js:54` (`@forge/kvs` enforces `limit <= 100` per query call).
 - *Before*: Added `n > 100` guard in `test/unit/openConflicts.test.js` mock; failed 1/1 with the exact runtime error.
 - *After*: Replaced `.limit(200)` with cursor-paginated `.limit(100)` calls in `listConflictRecords()` (`src/store/conflicts.js`); audited all other `.limit(` calls in `src/` (all already `100`).
+
+## Free Marketplace Listing Switch (`782594c7-...`, 22 Dec 2026)
+- Attempting to list the `app.compatibility` app (`87057632-...`) as Free on Atlassian Marketplace failed validation: `Required products can only be specified for PAID_VIA_ATLASSIAN apps`.
+- Because Forge forbids removing `app.compatibility` from an already-deployed app ID, registered a fresh Forge app ID (`782594c7-d764-48d6-b4db-98d099f8a1ff`, name `Precedent`) under published Developer Space `YashNadh Labs` without `app.compatibility`, updated `src/generated/appInfo.js`, `manifestWiring.test.js`, and docs/MCP URLs. Judges install cleanly on **Jira Cloud** as a Free app with zero billing/tax walls.

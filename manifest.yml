@@ -1,16 +1,14 @@
 app:
-  id: ari:cloud:ecosystem::app/87057632-0302-408b-841f-8cbf6a6a4ecb
+  id: ari:cloud:ecosystem::app/782594c7-d764-48d6-b4db-98d099f8a1ff
   runtime:
     name: nodejs22.x
-  compatibility:
-    jira:
-      required: true
-    confluence:
-      required: false
   rovo:
     tag: decision
     description: Decision memory, briefings, and conflict warnings for teams.
-    keywords: [decisions, adr, context]
+    keywords:
+      - decisions
+      - adr
+      - context
 
 permissions:
   scopes:
@@ -124,8 +122,8 @@ modules:
       actionVerb: GET
       description: >-
         Call first when starting, reviewing, or explaining a Jira issue (e.g.
-        issueKey="PAY-12"). Returns relevant decisions, possible conflicts, prior
-        attempts, incidents, open questions, and who to ask.
+        issueKey="PAY-12"). Returns relevant decisions, possible conflicts,
+        prior attempts, incidents, open questions, and who to ask.
       inputs:
         issueKey:
           title: Issue key
@@ -276,7 +274,8 @@ modules:
         confirmed:
           title: Confirmed by user
           type: boolean
-          description: Set true only after the user explicitly confirms in Rovo Chat (ignored over MCP)
+          description: Set true only after the user explicitly confirms in Rovo Chat
+            (ignored over MCP)
         decidedByAccountIds:
           title: Decider account IDs
           type: string

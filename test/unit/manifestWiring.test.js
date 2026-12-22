@@ -62,11 +62,8 @@ describe('manifest.yml wiring & Forge schema validation', () => {
     expect(rovo.keywords.join('').length).toBeLessThanOrEqual(50);
   });
 
-  it('declares multi-app compatibility (jira required, confluence optional) for shared KVS storage', () => {
-    expect(manifest.app?.compatibility).toEqual({
-      jira: { required: true },
-      confluence: { required: false },
-    });
+  it('omits app.compatibility so Free Marketplace listings are supported without PAID_VIA_ATLASSIAN', () => {
+    expect(manifest.app?.compatibility).toBeUndefined();
   });
 
   it('passes @forge/manifest schema validation cleanly (allowing app.rovo accepted by forge lint 16.2.0)', async () => {
