@@ -1,8 +1,9 @@
 # Judge Instructions
 
 ## 1. Installation
-- **Forge Installation Link**: https://developer.atlassian.com/console/install/782594c7-d764-48d6-b4db-98d099f8a1ff?signature=AYABeP1H2DPr2AvfBvdKLe870a0AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBgb9Gk5aGrNTNIsLpHU5ixQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLDJgUBYaugLBUbuAAIBEIA77wi4DJVTGK%2FU2FdShtMR%2Bvqxni4S8OuttHfUfxJ7AdlQotVp56UhqrDZetcyViFYZfqzyJ3KCZa%2BjGQAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE777NFbzbbYYzFlZlF9xDRAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMVgkY1VzL1O1mbhU4AgEQgDs%2BOO7jGURifDkh7NjFG001csh%2BxT05B8gzYAl18jBqJOYor9YfPYTtA2s%2BXG0VyYM5z4UC1hdrikySEQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAd5S6ocdzQ940yw9f0zXxSUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzEYH82RQKaIW%2BzKXcCARCAO3%2BqQkt639CwGj0b1JoSxyZyLdAVyZmZQeTTcGkSaIRwAg9Xv8sLuGfV%2F3CI3pnp14v2GxejNX70prWeAgAAAAAMAAAQAAAAAAAAAAAAAAAAAGl6SMa%2FBXujNFJDzvUEWhX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIUpk1dw19VH6q5Qn5%2BRvRUyfpOOlmAIi%2B76Dy%2FuJb38dT6JqWedOe1d0AfR3aEJVPeE0XROrcnAirPU56EMeFmjrc%3D&product=jira
-- Install Precedent onto a **Rovo-enabled** **Jira Cloud** site *(install on **Jira only** so all modules share one KVS store, one **Decision Historian** agent, and one MCP endpoint — see [KNOWN_LIMITS.md](KNOWN_LIMITS.md))*.
+- **Forge Installation Link (Judge Build — Jira + Confluence)**: https://developer.atlassian.com/console/install/87057632-0302-408b-841f-8cbf6a6a4ecb?signature=AYABeICeRay6faUzcyTvCoCi3zQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBnE6NFW3OKv%2FMjcMs9lP0EAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOCPavY1rxt3KqbShwIBEIA7YfOFpCfr3jC3AAWsk3vcGISRJppzjFqibp4IeMiS4nNa7YECYrzTCQSFK2P0RGC%2BtpdrewCCNOEeXM4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHLwl2ASsMgrSy%2FBGywKDxjAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMg25rwSUzSn34ZLHKAgEQgDtI%2BWdJDv5brei4ci8zApQ6ThRD0dMHsbvLsdAy1LAVjhDDCYpbWYDcVV9F5mRX5Zzhd2aLRPxTg9pRwQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAeEansp1eS%2F70EHTZyoCQjgAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy1ab07XG4lPLEg2zUCARCAOx7bE4wpEmdMbKxLEPnSPm4emhbCz9URHFcjYgemxVSiZNbVrug%2BxAD1mZ5sAdxLTFlB42DLyePqBKEwAgAAAAAMAAAQAAAAAAAAAAAAAAAAAIIV4qflBQKTFr5wS%2B5J39L%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLPsRsmlGU0SfXdho4TgXTMfLP%2BwTzTPqFf7OFE3YqhPTE9sYHIEqxCMCbNTXUw0rxg49qWWg%2FTNtVKcmKIoG%2FT0X0%3D&product=jira&product=confluence
+- Install Precedent onto a **Rovo-enabled** **Jira Cloud** site (and optionally **Confluence Cloud** on the same site). This unlisted judge build (`87057632-0302-408b-841f-8cbf6a6a4ecb`) enables `app.compatibility` (`jira` required, `confluence` optional) so all modules share one KVS store, one **Decision Historian** agent, and one MCP endpoint.
+  - *Note on Marketplace listing*: Our separate Free Marketplace listing (`782594c7-d764-48d6-b4db-98d099f8a1ff`, omitting `app.compatibility` because Marketplace blocks `required: true` on Free apps) is pending review/re-submission under [ECOHELP-201427](https://ecosystem.atlassian.net/servicedesk/customer/portal/34/ECOHELP-201427) (listing [4257862777](https://marketplace.atlassian.com/apps/4257862777)). Submitting an app to Marketplace locks its direct share link, so use the identical unlisted judge build above to install now.
   - *Important*: Standard **Jira Free** plans do **not** include Rovo Chat or Rovo Agents. Use a Standard/Premium/Enterprise site (or trial), or provision a free 90-day demo site via `forge site provision` + `forge install --demo-site`.
 
 ## 2. Required Admin Setup (2 minutes)
@@ -14,7 +15,7 @@
 5. *(For External MCP Clients)* On the same **View app details** screen, open the **Details** tab → under **TOOLS**, click **Enable tools** (**Expose tools to MCP-compatible apps**).
 
 ## 3. Connect an External MCP Client
-Endpoint: `https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff` (also printed by `node scripts/print-client-config.mjs` and shown in **Precedent settings**).
+Endpoint (for the `87057632-0302-408b-841f-8cbf6a6a4ecb` judge build): `https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb` *(also shown directly in **Precedent settings** for whichever app ID is installed; the separate Marketplace listing build uses `https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff`)*.
 
 - **MCP Inspector (zero extra accounts needed)**:
   1. Run `npx @modelcontextprotocol/inspector`.
@@ -23,14 +24,14 @@ Endpoint: `https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff`
 - **VS Code**: Press `Ctrl+Shift+P` → **`MCP: Add Server...`** → **HTTP** → paste the endpoint above → complete OAuth consent.
 - **Claude Code CLI**:
   ```bash
-  claude mcp add --transport http precedent https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff
+  claude mcp add --transport http precedent https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb
   ```
 - **Cursor (`.cursor/mcp.json`)**:
   ```json
   {
     "mcpServers": {
       "precedent": {
-        "url": "https://mcp.atlassian.com/forge/782594c7-d764-48d6-b4db-98d099f8a1ff"
+        "url": "https://mcp.atlassian.com/forge/87057632-0302-408b-841f-8cbf6a6a4ecb"
       }
     }
   }
